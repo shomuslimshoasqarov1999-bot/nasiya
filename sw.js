@@ -1,6 +1,6 @@
 // Nasiya — ilova fayllarini telefonda saqlaydi (tez ochilishi uchun).
 // Ma'lumot (Google Apps Script) har doim internetdan olinadi.
-const CACHE = 'nasiya-v1';
+const CACHE = 'nasiya-v2';
 const FILES = ['./', 'index.html', 'chart.umd.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
 

@@ -12,17 +12,35 @@
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Nasiya</title>
+<script>
+  (function () {
+    var t = null; try { t = localStorage.getItem('nasiya.theme'); } catch (e) {}
+    if (!t) t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
 <style>
   :root {
     --bg: #f4f5f7; --card: #fff; --ink: #1d2230; --muted: #6b7280; --line: #e5e7eb;
     --pri: #0f766e; --pri-soft: #e6f4f2; --red: #c2410c; --red-soft: #fff1e8;
     --amber: #b45309; --amber-soft: #fef6e4; --blue: #1d4ed8; --blue-soft: #eaf0ff;
     --radius: 14px;
+    --top: #0f766e; --input: #fff; --card2: #fafafa; --chip: #eef0f3; --chip-on: #fff; --shadow: rgba(0,0,0,.04);
   }
+  [data-theme="dark"] {
+    --bg: #0e1116; --card: #181c23; --ink: #e7e9ee; --muted: #9aa3b2; --line: #2a303b;
+    --pri: #2dd4bf; --pri-soft: #123532; --red: #fb8a4c; --red-soft: #3a2114;
+    --amber: #fbbf24; --amber-soft: #392b0c; --blue: #8fb0ff; --blue-soft: #18233f;
+    --top: #0d3b37; --input: #11151b; --card2: #1f242d; --chip: #262c36; --chip-on: #3a4250; --shadow: rgba(0,0,0,.3);
+    color-scheme: dark;
+  }
+  [data-theme="dark"] .btn-call, [data-theme="dark"] .btn, [data-theme="dark"] .sheet .save,
+  [data-theme="dark"] .setup button:not(.sec) { color: #062925; }
+  [data-theme="dark"] .seg button.on { color: #0d3b37; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; overscroll-behavior-y: none; background: var(--bg); color: var(--ink);
     font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  .top { position: sticky; top: 0; z-index: 5; background: var(--pri); color: #fff; padding: calc(12px + env(safe-area-inset-top)) 14px 0; }
+  .top { position: sticky; top: 0; z-index: 5; background: var(--top); color: #fff; padding: calc(12px + env(safe-area-inset-top)) 14px 0; }
   .top-row { display: flex; align-items: center; gap: 8px; }
   .top h1 { font-size: 18px; margin: 0; flex: 1; }
   .top .date { font-size: 12px; opacity: .85; }
@@ -45,9 +63,9 @@
   .summary b { display: block; font-size: 17px; }
   .summary span { font-size: 12px; color: var(--muted); }
   .search { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px;
-    font-size: 15px; margin-bottom: 10px; background: #fff; }
+    font-size: 15px; margin-bottom: 10px; background: var(--input); color: var(--ink); }
   .card { background: var(--card); border-radius: var(--radius); padding: 12px 13px; margin-bottom: 10px;
-    box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+    box-shadow: 0 1px 2px var(--shadow); }
   .card .hd { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
   .card .name { font-weight: 700; font-size: 15.5px; }
   .card .sub { color: var(--muted); font-size: 12.5px; margin-top: 1px; }
@@ -75,7 +93,7 @@
   .warn summary { cursor: pointer; }
   /* Hisobot */
   .rep-head { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
-  .rep-head select { flex: 1; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); font-size: 15px; background: #fff; }
+  .rep-head select { flex: 1; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); font-size: 15px; background: var(--input); color: var(--ink); }
   .btn { background: var(--pri); color: #fff; border: 0; border-radius: 10px; padding: 9px 12px; font-weight: 600; font-size: 14px; cursor: pointer; }
   h2 { font-size: 15px; margin: 18px 2px 8px; }
   .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -90,36 +108,36 @@
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   th, td { padding: 7px 9px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
   th:first-child, td:first-child { text-align: left; white-space: normal; }
-  th { font-size: 12px; color: var(--muted); font-weight: 600; background: #fafafa; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--card2); }
   tr:last-child td { border-bottom: 0; }
-  tr.total td { font-weight: 700; background: #fafafa; }
+  tr.total td { font-weight: 700; background: var(--card2); }
   .chart-box { background: var(--card); border-radius: 12px; padding: 10px; height: 250px; position: relative; }
   .chart-box + .chart-box { margin-top: 8px; }
   .note { font-size: 12px; color: var(--muted); margin: 6px 2px 0; }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #111827; color: #fff;
     padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; }
   .toast.show { opacity: 1; }
-  .btn-pay { display: block; width: 100%; margin-top: 8px; background: #fff; color: var(--pri); border: 1.5px solid var(--pri);
+  .btn-pay { display: block; width: 100%; margin-top: 8px; background: var(--card); color: var(--pri); border: 1.5px solid var(--pri);
     border-radius: 10px; padding: 8px; font-weight: 700; font-size: 14px; cursor: pointer; }
   .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 30; display: flex; align-items: flex-end; justify-content: center; }
-  .sheet { background: #fff; width: 100%; max-width: 520px; border-radius: 18px 18px 0 0; padding: 16px 16px 22px; }
+  .sheet { background: var(--card); color: var(--ink); width: 100%; max-width: 520px; border-radius: 18px 18px 0 0; padding: 16px 16px 22px; }
   .sheet h3 { margin: 0 0 2px; font-size: 17px; }
   .sheet .sub { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
   .sheet label { display: block; font-size: 12.5px; color: var(--muted); margin: 10px 0 4px; }
-  .sheet select, .sheet input { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 16px; background: #fff; }
+  .sheet select, .sheet input { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 16px; background: var(--input); color: var(--ink); }
   .sheet .hint { font-size: 13px; margin-top: 6px; }
   .sheet .row2 { display: flex; gap: 8px; margin-top: 16px; }
   .sheet .row2 button { flex: 1; padding: 12px; border-radius: 10px; border: 0; font-weight: 700; font-size: 15px; cursor: pointer; }
-  .sheet .cancel { background: #eef0f3; color: var(--ink); }
+  .sheet .cancel { background: var(--chip); color: var(--ink); }
   .sheet .save { background: var(--pri); color: #fff; }
   .sheet .save:disabled { opacity: .5; }
   .sheet .msg { font-size: 13px; margin-top: 10px; }
   .tap { cursor: pointer; }
   .more { color: var(--muted); font-weight: 400; }
   .payday { font-size: 13px; margin-bottom: 4px; }
-  .actions .btn-pay { margin-top: 0; background: #fff; color: var(--pri); border: 1.5px solid var(--pri); padding: 8px; }
+  .actions .btn-pay { margin-top: 0; background: var(--card); color: var(--pri); border: 1.5px solid var(--pri); padding: 8px; }
   .detail { position: fixed; inset: 0; background: var(--bg); z-index: 25; overflow-y: auto; }
-  .detail .dh { position: sticky; top: 0; background: var(--pri); color: #fff; padding: calc(12px + env(safe-area-inset-top)) 14px 12px; display: flex; gap: 10px; align-items: center; z-index: 2; }
+  .detail .dh { position: sticky; top: 0; background: var(--top); color: #fff; padding: calc(12px + env(safe-area-inset-top)) 14px 12px; display: flex; gap: 10px; align-items: center; z-index: 2; }
   .detail .dh h3 { margin: 0; font-size: 17px; flex: 1; }
   .detail .dh .sub { color: rgba(255,255,255,.85); font-size: 12.5px; }
   .detail .body { padding: 12px 12px 40px; max-width: 760px; margin: 0 auto; }
@@ -133,7 +151,7 @@
   .st.paid { background: var(--pri-soft); color: var(--pri); }
   .st.part { background: var(--amber-soft); color: var(--amber); }
   .st.late { background: var(--red-soft); color: var(--red); }
-  .st.wait { background: #eef0f3; color: var(--muted); }
+  .st.wait { background: var(--chip); color: var(--muted); }
   .st.today { background: var(--blue-soft); color: var(--blue); }
   .datepick { position: relative; font-size: 13px; background: rgba(255,255,255,.15); padding: 6px 10px; border-radius: 10px; cursor: pointer; }
   .datepick input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
@@ -141,12 +159,41 @@
     display: flex; gap: 10px; align-items: center; }
   .viewbar div { flex: 1; }
   .viewbar button { background: var(--blue); color: #fff; border: 0; border-radius: 9px; padding: 7px 10px; font-weight: 700; font-size: 13px; cursor: pointer; }
-  .ok-banner .undo { margin-top: 8px; background: #fff; color: var(--pri); border: 1.5px solid var(--pri); border-radius: 9px; padding: 6px 12px; font-weight: 700; font-size: 13px; cursor: pointer; }
+  .ok-banner .undo { margin-top: 8px; background: var(--card); color: var(--pri); border: 1.5px solid var(--pri); border-radius: 9px; padding: 6px 12px; font-weight: 700; font-size: 13px; cursor: pointer; }
   .edit-btn { background: none; border: 0; font-size: 16px; cursor: pointer; padding: 2px 6px; }
   .sheet .del { background: var(--red-soft); color: var(--red); }
-  .mini-seg { display: inline-flex; background: #e9ebef; border-radius: 9px; padding: 2px; margin-left: 6px; vertical-align: middle; }
+  .mini-seg { display: inline-flex; background: var(--chip); border-radius: 9px; padding: 2px; margin-left: 6px; vertical-align: middle; }
   .mini-seg button { border: 0; background: none; padding: 4px 9px; font-size: 12px; border-radius: 7px; cursor: pointer; color: var(--muted); font-weight: 600; }
-  .mini-seg button.on { background: #fff; color: var(--ink); }
+  /* Bosh ekran */
+  .hero { background: linear-gradient(135deg, #0f766e, #14b8a6); color: #fff; border-radius: 16px; padding: 14px 15px; margin-bottom: 10px; }
+  [data-theme="dark"] .hero { background: linear-gradient(135deg, #0d3b37, #115e59); }
+  .hero .l { font-size: 12.5px; opacity: .85; }
+  .hero .v { font-size: 26px; font-weight: 800; margin: 2px 0 8px; }
+  .hero .row { display: flex; gap: 8px; }
+  .hero .row div { flex: 1; background: rgba(255,255,255,.14); border-radius: 10px; padding: 7px 9px; font-size: 12px; }
+  .hero .row b { display: block; font-size: 14.5px; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .tile { background: var(--card); border-radius: 14px; padding: 13px 13px 12px; cursor: pointer; box-shadow: 0 1px 2px var(--shadow);
+    border: 0; text-align: left; color: var(--ink); font: inherit; display: block; width: 100%; position: relative; }
+  .tile:active { transform: scale(.98); }
+  .tile .ic { font-size: 22px; line-height: 1; }
+  .tile .t { font-weight: 700; font-size: 14.5px; margin-top: 8px; }
+  .tile .n { font-size: 20px; font-weight: 800; margin-top: 2px; }
+  .tile .s { font-size: 12px; color: var(--muted); margin-top: 1px; }
+  .tile.red .n { color: var(--red); } .tile.blue .n { color: var(--blue); } .tile.amber .n { color: var(--amber); } .tile.green .n { color: var(--pri); }
+  .tile.wide { grid-column: span 2; }
+  .home-search { margin-top: 4px; }
+  .res { background: var(--card); border-radius: 12px; overflow: hidden; margin-bottom: 10px; }
+  .res div { padding: 9px 12px; border-bottom: 1px solid var(--line); cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
+  .res div:last-child { border-bottom: 0; }
+  .res small { color: var(--muted); }
+  .kassa-box { background: var(--card); border-radius: 14px; padding: 12px 13px; margin-bottom: 8px; }
+  .kassa-box .big { font-size: 24px; font-weight: 800; color: var(--pri); }
+  .muted { color: var(--muted); }
+  table.sched th, table.sched td { padding: 7px 6px; }
+  table.sched td:first-child { white-space: nowrap; }
+  table.sched .st { font-size: 11px; padding: 2px 6px; }
+  .mini-seg button.on { background: var(--chip-on); color: var(--ink); }
 </style>
 </head>
 <body>
@@ -154,6 +201,7 @@
   <div class="top-row">
     <h1>Nasiya</h1>
     <label class="datepick" title="Kunni tanlash">📅 <span id="stamp"></span><input type="date" id="viewDate"></label>
+    <button class="icon-btn" id="themeBtn" title="Tungi / kunduzgi rejim">🌙</button>
     <button class="icon-btn" id="reload" title="Yangilash">↻</button>
     <button class="icon-btn" id="settingsBtn" title="Sozlamalar">⚙</button>
   </div>
@@ -163,8 +211,9 @@
     <button data-k="all" class="on">Hammasi</button>
   </div>
   <div class="tabs" id="tabs">
+    <button data-t="home" class="on">🏠 Bosh</button>
     <button data-t="yesterday"><span id="l-yesterday">Kecha to'lamadi</span><span class="badge" id="b-yesterday">·</span></button>
-    <button data-t="today" class="on"><span id="l-today">Bugun</span><span class="badge" id="b-today">·</span></button>
+    <button data-t="today"><span id="l-today">Bugun</span><span class="badge" id="b-today">·</span></button>
     <button data-t="tomorrow"><span id="l-tomorrow">Ertaga</span><span class="badge" id="b-tomorrow">·</span></button>
     <button data-t="overdue">Muddati o'tganlar<span class="badge" id="b-overdue">·</span></button>
     <button data-t="debtors">Barcha qarzdorlar<span class="badge" id="b-debtors">·</span></button>
@@ -178,15 +227,15 @@
 <script src="chart.umd.js"></script>
 <style>
   .setup { position: fixed; inset: 0; z-index: 50; background: linear-gradient(160deg, #14b8a6, #0b5f58); display: flex; align-items: center; justify-content: center; padding: 20px; }
-  .setup .box { background: #fff; border-radius: 20px; padding: 22px 20px; width: 100%; max-width: 420px; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+  .setup .box { background: var(--card); color: var(--ink); border-radius: 20px; padding: 22px 20px; width: 100%; max-width: 420px; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
   .setup img { width: 72px; height: 72px; border-radius: 18px; display: block; margin: 0 auto 10px; }
   .setup h2 { text-align: center; margin: 0 0 4px; font-size: 20px; }
   .setup p { text-align: center; color: var(--muted); font-size: 13.5px; margin: 0 0 14px; }
   .setup label { display: block; font-size: 12.5px; color: var(--muted); margin: 10px 0 4px; }
-  .setup input { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 11px; font-size: 16px; }
+  .setup input { background: var(--input); color: var(--ink); width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 11px; font-size: 16px; }
   .setup input#sPin { letter-spacing: 2px; text-transform: uppercase; font-family: ui-monospace, monospace; }
   .setup button { width: 100%; margin-top: 16px; padding: 13px; border: 0; border-radius: 12px; background: var(--pri); color: #fff; font-weight: 700; font-size: 16px; cursor: pointer; }
-  .setup button.sec { background: #eef0f3; color: var(--ink); margin-top: 8px; }
+  .setup button.sec { background: var(--chip); color: var(--ink); margin-top: 8px; }
   .setup .err { background: none; padding: 0; margin-top: 10px; color: var(--red); font-size: 13.5px; text-align: center; min-height: 18px; }
 </style>
 <script>
@@ -301,7 +350,7 @@ function normModel(m) {
 
 /* =========================== Hisoblash =========================== */
 var DATA = null, TODAY = 0, CUR_MK = 0;
-var state = { kassa: 'all', tab: 'today', month: null, modelScope: 'month', q: '' };
+var state = { kassa: 'all', tab: 'home', month: null, modelScope: 'month', q: '' };
 
 function prep(c) {
   c.dues = [];
@@ -526,12 +575,132 @@ function render() {
     document.getElementById('b-' + t).textContent = L[t].length;
   });
   var html = viewBarHtml() + errorsHtml();
-  if (state.tab === 'report') html += reportHtml(cs);
+  if (state.tab === 'home') html += homeHtml(cs, L);
+  else if (state.tab === 'report') html += reportHtml(cs);
   else html += listHtml(L[state.tab], state.tab);
   $main.innerHTML = html;
   if (state.tab === 'report') drawCharts(cs);
   var s = document.getElementById('q');
   if (s) { s.value = state.q; s.oninput = function () { state.q = s.value; filterCards(); }; filterCards(); }
+  var hs = document.getElementById('hq');
+  if (hs) { hs.value = state.q; hs.oninput = function () { state.q = hs.value; homeSearch(); }; homeSearch(); }
+}
+
+/* ---------- Tema ---------- */
+function applyThemeBtn() {
+  var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.getElementById('themeBtn').textContent = dark ? '☀️' : '🌙';
+  var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#0d3b37' : '#0f766e');
+}
+function toggleTheme() {
+  var dark = document.documentElement.getAttribute('data-theme') !== 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  try { localStorage.setItem('nasiya.theme', dark ? 'dark' : 'light'); } catch (e) {}
+  applyThemeBtn();
+  toast(dark ? '🌙 Tungi rejim' : '☀️ Kunduzgi rejim');
+  if (state.tab === 'report') render();
+}
+
+/* ---------- Kassa (Xisobot varag'idan) ---------- */
+var XIS_UZ = [
+  [/^тикилган.*$/i, 'Tikilgan pul (sarmoya)'], [/^клиент\s*расход.*$/i, 'Mijozlarga sarflangan'],
+  [/^клиент\s*приход.*$/i, 'Mijozlardan tushgan'], [/^клиент\s*долг.*$/i, 'Mijozlar qarzi'],
+  [/^расход\s+(.+)$/i, 'Xarajat — $1'], [/^расход$/i, 'Boshqa xarajatlar'],
+  [/^касса$/i, 'Kassada pul'], [/^приб.*$/i, 'Foyda']
+];
+function xisLabel(l) {
+  for (var i = 0; i < XIS_UZ.length; i++) if (XIS_UZ[i][0].test(l)) return l.replace(XIS_UZ[i][0], XIS_UZ[i][1]);
+  return l;
+}
+function xisVal(k, re) {
+  if (!k.xisobot) return null;
+  var it = k.xisobot.items.filter(function (x) { return re.test(x.label); })[0];
+  return it ? it.value : null;
+}
+function kassaList() { return DATA.kassalar.filter(function (k) { return state.kassa === 'all' || k.key === state.kassa; }); }
+/** Tanlangan kassa(lar)dagi pul; ma'lumot yo'q bo'lsa null */
+function cashNow() {
+  var ks = kassaList(), tot = 0, any = false;
+  ks.forEach(function (k) { var v = xisVal(k, /^касса$/i); if (v != null) { tot += v; any = true; } });
+  return any ? tot : null;
+}
+function kassaHtml() {
+  var ks = kassaList();
+  if (!ks.some(function (k) { return k.xisobot; })) {
+    var why = ks.map(function (k) { return k.xisobotError ? k.name + ': ' + k.xisobotError : ''; }).filter(Boolean).join('; ');
+    return '<div class="kassa-box"><b>💰 Kassa</b><div class="note">' + (why ? esc(why) :
+      'Kassa summasini ko\'rish uchun Apps Script kodini yangilang (yangi Код.gs va «Новая версия»).') + '</div></div>';
+  }
+  var h = '';
+  if (ks.length > 1) {
+    var c = cashNow();
+    h += '<div class="kassa-box"><div class="muted" style="font-size:12.5px">💰 Ikkala kassada jami</div><div class="big">' + money(c) + '</div></div>';
+  }
+  ks.forEach(function (k) {
+    if (!k.xisobot) { h += '<div class="kassa-box"><b>' + esc(k.name) + '</b><div class="note">' + esc(k.xisobotError || 'Ma\'lumot yo\'q') + '</div></div>'; return; }
+    var cash = xisVal(k, /^касса$/i);
+    h += '<div class="kassa-box"><div class="muted" style="font-size:12.5px">💰 ' + esc(k.name) + ' — kassada</div>' +
+      '<div class="big">' + money(cash) + '</div>' +
+      '<div class="kv" style="margin-top:8px;background:var(--card2)">' +
+      k.xisobot.items.filter(function (x) { return !/^касса$/i.test(x.label); }).map(function (x) {
+        return kvRow(esc(xisLabel(x.label)), money(x.value));
+      }).join('') + '</div>' +
+      '<div class="note">Google Sheet «' + esc(k.xisobot.sheet) + '» varag\'idan.</div></div>';
+  });
+  return h;
+}
+
+/* ---------- Bosh ekran ---------- */
+function homeHtml(cs, L) {
+  var debt = sum(cs, function (c) { return Math.max(0, c.debt); });
+  var od = sum(cs, function (c) { return c.overdue; });
+  var cash = cashNow();
+  var r = kpis(cs, CUR_MK);
+  var lbl = VIEW_DN == null ? { y: 'Kecha to\'lamadi', t: 'Bugun', m: 'Ertaga' } :
+    { y: dnFmt(TODAY - 1).slice(0, 5) + ' to\'lamadi', t: dnFmt(TODAY).slice(0, 5), m: dnFmt(TODAY + 1).slice(0, 5) };
+  var tile = function (tab, ic, t, n, s, cls) {
+    return '<button class="tile ' + (cls || '') + '" onclick="goTab(\'' + tab + '\')"><div class="ic">' + ic + '</div>' +
+      '<div class="t">' + t + '</div><div class="n">' + n + '</div><div class="s">' + s + '</div></button>';
+  };
+  var sumAmt = function (a) { return sum(a, function (x) { return x.amt; }); };
+  var h = '<div class="hero"><div class="l">💰 Kassada pul' + (state.kassa === 'all' ? ' (ikkala kassa)' : ' — ' + esc(kassaName(state.kassa))) + '</div>' +
+    '<div class="v">' + (cash == null ? '—' : money(cash)) + '</div>' +
+    '<div class="row"><div>Jami qarz<b>' + money(debt) + '</b></div><div>Muddati o\'tgan<b>' + money(od) + '</b></div>' +
+    '<div>' + esc(UZ_MONTHS[CUR_MK % 12]) + ' yig\'ildi<b>' + money(r.collected) + '</b></div></div></div>';
+  h += '<input id="hq" class="search home-search" type="search" placeholder="🔍 Mijozni qidirish: ism, ID yoki telefon">' +
+    '<div id="hres"></div>';
+  h += '<div class="tiles">' +
+    tile('today', '📅', lbl.t, L.today.length + ' ta', money(sumAmt(L.today)) + ' kutilmoqda', 'blue') +
+    tile('tomorrow', '⏭️', lbl.m, L.tomorrow.length + ' ta', money(sumAmt(L.tomorrow)) + ' kutilmoqda', 'green') +
+    tile('yesterday', '⚠️', lbl.y, L.yesterday.length + ' ta', money(sumAmt(L.yesterday)) + ' to\'lanmagan', 'amber') +
+    tile('overdue', '⏰', 'Muddati o\'tganlar', L.overdue.length + ' ta', money(od), 'red') +
+    tile('debtors', '👥', 'Barcha qarzdorlar', L.debtors.length + ' ta', 'Qarz: ' + money(debt)) +
+    tile('report', '📊', 'Moliyaviy hisobot', pctFmt(r.collectPct), 'Bu oy yig\'ish foizi') +
+    tile('cash', '💰', 'Kassa', cash == null ? '—' : money(cash), 'Kassa hisoboti', 'green wide') +
+    '</div>';
+  return h;
+}
+function goTab(t) {
+  if (t === 'cash') { state.scrollCash = true; t = 'report'; }
+  state.tab = t; state.q = '';
+  document.querySelectorAll('#tabs button').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-t') === t); });
+  var b = document.querySelector('#tabs button.on'); if (b && b.scrollIntoView) b.scrollIntoView({ inline: 'center', block: 'nearest' });
+  render(); window.scrollTo(0, 0);
+  if (state.scrollCash) { state.scrollCash = false; var el = document.getElementById('cashSec'); if (el) el.scrollIntoView(); }
+}
+function homeSearch() {
+  var box = document.getElementById('hres'); if (!box) return;
+  var q = state.q.trim().toLowerCase();
+  if (q.length < 2) { box.innerHTML = ''; return; }
+  var qd = q.replace(/\D/g, '');
+  var found = contractsFor(state.kassa).filter(function (c) {
+    var phone = String(c.phone || '').replace(/\D/g, '');
+    return String(c.client).toLowerCase().indexOf(q) >= 0 || String(c.id).toLowerCase().indexOf(q) >= 0 || (qd.length >= 3 && phone.indexOf(qd) >= 0);
+  }).slice(0, 15);
+  box.innerHTML = found.length ? '<div class="res">' + found.map(function (c) {
+    return '<div onclick="openDetail(\'' + c.k + '\',' + c.row + ')"><span><b>' + esc(c.client) + '</b><br><small>' + esc(c.id) + ' · ' + esc(kassaName(c.k)) + '</small></span>' +
+      '<span style="text-align:right">' + money(c.debt) + '<br><small>' + (c.overdue ? '<span style="color:var(--red)">' + money(c.overdue) + ' o\'tgan</span>' : 'qarz') + '</small></span></div>';
+  }).join('') + '</div>' : '<div class="empty" style="padding:14px">Topilmadi</div>';
 }
 
 function errorsHtml() {
@@ -643,6 +812,7 @@ function reportHtml(cs) {
   var h = '<div class="rep-head"><select id="month" onchange="state.month=+this.value;render()">' + opts + '</select>' +
           '<button class="btn" onclick="downloadCsv()">⬇ Excel/CSV</button></div>';
 
+  h += '<h2 id="cashSec">💰 Kassa</h2>' + kassaHtml();
   h += '<h2>Asosiy ko\'rsatkichlar — ' + mkLabel(mk) + ' · ' + esc(state.kassa === 'all' ? 'Hammasi' : kassaName(state.kassa)) + '</h2>';
   h += '<div class="kpis">' +
     kpi('Sotuvlar soni', r.salesCount + ' ta', 'Tannarx: ' + money(r.salesCost)) +
@@ -723,6 +893,9 @@ function drawCharts(cs) {
     return;
   }
   Chart.defaults.font.size = 11;
+  var cs2 = getComputedStyle(document.documentElement);
+  Chart.defaults.color = cs2.getPropertyValue('--muted').trim() || '#6b7280';
+  Chart.defaults.borderColor = cs2.getPropertyValue('--line').trim() || '#e5e7eb';
   charts.push(new Chart(document.getElementById('ch1'), {
     type: 'bar',
     data: { labels: labels, datasets: [
@@ -805,12 +978,14 @@ function schedule(c) {
     var got = Math.max(0, Math.min(need, c.paid - cumReq(c, i - 1)));
     var st;
     if (got >= need - EPS) st = ['paid', 'To\'langan'];
-    else if (dn < TODAY) st = ['late', (TODAY - dn) + ' kun kechikdi'];
+    else if (dn < TODAY) st = ['late', (TODAY - dn) + ' kun kech'];
     else if (dn === TODAY) st = ['today', 'Bugun'];
     else if (got > EPS) st = ['part', 'Qisman'];
     else st = ['wait', 'Kutilmoqda'];
     if (got > EPS && got < need - EPS && st[0] !== 'part') st[1] += ' (qisman)';
-    return { n: i + 1, dn: dn, need: need, got: got, st: st };
+    // Shu to'lovdan keyin qoladigan qarz: to'langan/qisman — haqiqiy, to'lanmagan — reja bo'yicha
+    var left = got > EPS ? c.cap - cumReq(c, i - 1) - got : c.cap - cumReq(c, i);
+    return { n: i + 1, dn: dn, need: need, got: got, st: st, left: Math.max(0, left), plan: got <= EPS };
   });
 }
 function kvRow(l, v) { return '<div><span>' + l + '</span><b>' + v + '</b></div>'; }
@@ -846,11 +1021,17 @@ function openDetail(k, row, done) {
     '<button class="btn-copy" onclick="detailMsg(' + ref + ')">Xabar nusxalash</button></div>' +
     '<button class="btn-pay" onclick="openPay(' + ref + ')">＋ To\'lov kiritish</button>';
 
-  h += '<h2>To\'lov jadvali</h2><div class="tbl-wrap"><table><tr><th>№ · Sana</th><th>Kerak</th><th>To\'landi</th><th>Holat</th></tr>' +
+  var d8 = function (dn) { var t = dnFmt(dn); return t.slice(0, 6) + t.slice(8); };
+  h += '<h2>To\'lov jadvali <span class="muted" style="font-weight:400;font-size:12.5px">($)</span></h2><div class="tbl-wrap"><table class="sched"><tr><th>Sana</th><th>Kerak</th><th>To\'landi</th><th>Qoldiq qarz</th><th>Holat</th></tr>' +
     schedule(c).map(function (r) {
-      return '<tr><td>' + r.n + '. ' + dnFmt(r.dn) + '</td><td>' + money(r.need) + '</td><td>' + money(r.got) + '</td><td><span class="st ' + r.st[0] + '">' + r.st[1] + '</span></td></tr>';
-    }).join('') + '</table></div>' +
-    '<div class="note">To\'langan summa to\'lovlarga eng eskisidan boshlab taqsimlanadi.</div>';
+      return '<tr><td>' + r.n + '. ' + d8(r.dn) + '</td><td>' + num(r.need) + '</td><td>' + num(r.got) + '</td>' +
+        '<td' + (r.plan ? ' class="muted"' : ' style="font-weight:700"') + '>' + num(r.left) + '</td>' +
+        '<td><span class="st ' + r.st[0] + '">' + r.st[1] + '</span></td></tr>';
+    }).join('') +
+    '<tr class="total"><td>Jami</td><td>' + num(c.cap) + '</td><td>' + num(c.paid) + '</td><td>' + num(c.debt) + '</td><td></td></tr>' +
+    '</table></div>' +
+    '<div class="note">«Qoldiq qarz» — shu to\'lovdan keyin qolgan qarz. Qalin raqam — haqiqatda to\'langanidan keyin, kulrang — reja bo\'yicha (to\'lov qilinsa qoladigan). ' +
+    'To\'langan summa to\'lovlarga eng eskisidan boshlab taqsimlanadi.</div>';
 
   var ks = DATA.kassalar.filter(function (x) { return x.key === c.k; })[0];
   var pm = (ks.months || []).filter(function (m) { return c.pays[m]; });
@@ -1022,6 +1203,8 @@ document.getElementById('tabs').addEventListener('click', function (e) {
 document.getElementById('viewDate').addEventListener('change', function () { setView(this.value); });
 document.getElementById('reload').addEventListener('click', function () { closeDetail(); load(); });
 document.getElementById('settingsBtn').addEventListener('click', showSettings);
+document.getElementById('themeBtn').addEventListener('click', toggleTheme);
+applyThemeBtn();
 if (getCfg()) load(); else { $main.innerHTML = ''; showSetup(''); }
 </script>
 </body>
