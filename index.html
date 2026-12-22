@@ -190,17 +190,33 @@
   .kassa-box { background: var(--card); border-radius: 14px; padding: 12px 13px; margin-bottom: 8px; }
   .kassa-box .big { font-size: 24px; font-weight: 800; color: var(--pri); }
   .muted { color: var(--muted); }
+  .acc { display: flex; flex-direction: column; gap: 9px; }
+  .acc-item { background: var(--card); border-radius: 14px; box-shadow: 0 1px 2px var(--shadow); overflow: hidden;
+    border-left: 5px solid var(--acc, var(--pri)); scroll-margin-top: 150px; }
+  .acc-item.amber { --acc: #f59e0b; --acc-soft: var(--amber-soft); --acc-ink: var(--amber); }
+  .acc-item.blue { --acc: #3b82f6; --acc-soft: var(--blue-soft); --acc-ink: var(--blue); }
+  .acc-item.teal { --acc: #14b8a6; --acc-soft: var(--pri-soft); --acc-ink: var(--pri); }
+  .acc-item.red { --acc: #ea580c; --acc-soft: var(--red-soft); --acc-ink: var(--red); }
+  .acc-item.violet { --acc: #8b5cf6; --acc-soft: #f1ecff; --acc-ink: #6d28d9; }
+  [data-theme="dark"] .acc-item.violet { --acc-soft: #2a2145; --acc-ink: #c4b5fd; }
+  .acc-item.green { --acc: #16a34a; --acc-soft: #e7f7ec; --acc-ink: #15803d; }
+  [data-theme="dark"] .acc-item.green { --acc-soft: #12301d; --acc-ink: #4ade80; }
+  .acc-hd { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: none; color: var(--ink);
+    padding: 14px 14px 14px 12px; cursor: pointer; text-align: left; font: inherit; min-height: 68px; }
+  .acc-ic { width: 42px; height: 42px; flex: none; border-radius: 12px; background: var(--acc-soft); display: flex; align-items: center; justify-content: center; font-size: 21px; }
+  .acc-tx { flex: 1; min-width: 0; }
+  .acc-tx b { display: block; font-size: 15.5px; }
+  .acc-tx small { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .acc-n { min-width: 36px; padding: 4px 10px; border-radius: 999px; background: var(--acc-soft); color: var(--acc-ink); font-weight: 800; font-size: 15px; text-align: center; }
+  .acc-ch { font-size: 22px; color: var(--muted); transition: transform .2s; line-height: 1; }
+  .acc-item.open .acc-ch { transform: rotate(90deg); }
+  .acc-item.open .acc-hd { border-bottom: 1px solid var(--line); background: var(--acc-soft); }
+  .acc-body { padding: 10px 10px 2px; background: var(--bg); }
+  .acc-body .card { box-shadow: 0 1px 3px var(--shadow); }
   .new-btn { display: block; width: 100%; background: var(--pri); color: #fff; border: 0; border-radius: 14px; padding: 13px;
     font-size: 16px; font-weight: 800; cursor: pointer; margin-bottom: 10px; box-shadow: 0 2px 8px rgba(15,118,110,.25); }
   [data-theme="dark"] .new-btn { color: #062925; }
-  .day-seg { display: flex; gap: 6px; margin: 4px 0 10px; }
-  .day-seg button { flex: 1; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); border-radius: 12px;
     padding: 9px 4px; font-weight: 700; font-size: 14px; cursor: pointer; }
-  .day-seg button.on { border-color: var(--pri); background: var(--pri-soft); color: var(--pri); }
-  .day-seg .cnt { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 6px; border-radius: 10px; font-size: 12px; }
-  .day-seg .cnt.red { background: var(--red-soft); color: var(--red); }
-  .day-seg .cnt.amber { background: var(--amber-soft); color: var(--amber); }
-  .day-seg .cnt.blue { background: var(--blue-soft); color: var(--blue); }
   .form { background: var(--card); border-radius: 14px; padding: 4px 13px 13px; margin-bottom: 10px; }
   .form label { display: block; font-size: 12.5px; color: var(--muted); margin: 10px 0 4px; }
   .form input, .form select, .form textarea { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px;
@@ -373,7 +389,7 @@ function normModel(m) {
 
 /* =========================== Hisoblash =========================== */
 var DATA = null, TODAY = 0, CUR_MK = 0;
-var state = { kassa: 'all', tab: 'home', day: 'today', month: null, modelScope: 'month', q: '' };
+var state = { kassa: 'all', tab: 'home', open: null, month: null, modelScope: 'month', q: '' };
 
 function prep(c) {
   c.dues = [];
@@ -438,7 +454,7 @@ function kassaName(key) {
 }
 
 function buildLists(cs) {
-  var y = TODAY - 1, t = TODAY, tm = TODAY + 1, L = { yesterday: [], today: [], tomorrow: [], overdue: [], debtors: [] };
+  var y = TODAY - 1, t = TODAY, tm = TODAY + 1, L = { yesterday: [], today: [], tomorrow: [], overdue: [], debtors: [], paid: [] };
   cs.forEach(function (c) {
     var a;
     if ((a = dueOn(c, y)) != null) L.yesterday.push({ c: c, amt: a, dn: y });
@@ -447,7 +463,9 @@ function buildLists(cs) {
     if (c.overdue > 0) L.overdue.push({ c: c, amt: c.overdue, dn: c.lateSince || y });
     if (c.debt > EPS) L.debtors.push({ c: c, amt: c.overdue > 0 ? c.overdue : (c.next ? c.next.amt : c.debt),
       dn: c.overdue > 0 ? (c.lateSince || y) : (c.next ? c.next.dn : null) });
+    else L.paid.push({ c: c, amt: c.paid, dn: null });
   });
+  L.paid.sort(function (a, b) { return (b.c.saleDn || 0) - (a.c.saleDn || 0) || a.c.client.localeCompare(b.c.client); });
   var byName = function (a, b) { return a.c.client.localeCompare(b.c.client); };
   L.yesterday.sort(byName); L.today.sort(byName); L.tomorrow.sort(byName);
   // Eng yangi kechikkandan eng eskisigacha
@@ -688,21 +706,36 @@ function homeHtml(cs, L) {
   h += '<button class="new-btn" onclick="openNewContract()">＋ Yangi shartnoma</button>';
   h += '<input id="hq" class="search home-search" type="search" placeholder="🔍 Mijozni qidirish: ism, ID yoki telefon">' +
     '<div id="hres"></div>';
-  var days = [['yesterday', lbl.y, 'red'], ['today', lbl.t, 'amber'], ['tomorrow', lbl.m, 'blue']];
-  h += '<div class="day-seg">' + days.map(function (d) {
-    return '<button class="' + (state.day === d[0] ? 'on' : '') + '" onclick="state.day=\'' + d[0] + '\';render()">' + d[1] +
-      '<span class="cnt ' + d[2] + '">' + L[d[0]].length + '</span></button>';
+  var sumA = function (a) { return sum(a, function (x) { return x.amt; }); };
+  var maxLate = L.overdue.reduce(function (m, x) { return Math.max(m, x.c.daysLate || 0); }, 0);
+  var secs = [
+    { k: 'yesterday', ic: '⚠️', t: lbl.y + (VIEW_DN == null ? ' to\'lamadi' : ' — to\'lamadi'), s: money(sumA(L.yesterday)) + ' to\'lanmagan', c: 'amber' },
+    { k: 'today', ic: '📅', t: lbl.t + (VIEW_DN == null ? ' to\'lov kuni' : ' — to\'lov kuni'), s: money(sumA(L.today)) + ' kutilmoqda', c: 'blue' },
+    { k: 'tomorrow', ic: '⏭️', t: lbl.m + (VIEW_DN == null ? ' to\'lov kuni' : ' — to\'lov kuni'), s: money(sumA(L.tomorrow)) + ' kutilmoqda', c: 'teal' },
+    { k: 'overdue', ic: '⏰', t: 'Muddati o\'tganlar', s: money(od) + (maxLate ? ' · eng uzoq ' + maxLate + ' kun' : ''), c: 'red' },
+    { k: 'debtors', ic: '👥', t: 'Barcha qarzdorlar', s: 'Qolgan qarz: ' + money(debt), c: 'violet' },
+    { k: 'paid', ic: '✅', t: 'To\'lab bo\'lganlar', s: money(sumA(L.paid)) + ' to\'langan', c: 'green' }
+  ];
+  h += '<h2>Mijozlar</h2><div class="acc">' + secs.map(function (x) {
+    var open = state.open === x.k;
+    return '<div class="acc-item ' + x.c + (open ? ' open' : '') + '" id="acc-' + x.k + '">' +
+      '<button class="acc-hd" onclick="toggleAcc(\'' + x.k + '\')" aria-expanded="' + open + '">' +
+      '<span class="acc-ic">' + x.ic + '</span><span class="acc-tx"><b>' + x.t + '</b><small>' + x.s + '</small></span>' +
+      '<span class="acc-n">' + L[x.k].length + '</span><span class="acc-ch">›</span></button>' +
+      (open ? '<div class="acc-body">' + listHtml(L[x.k], x.k, 'acc') + '</div>' : '') + '</div>';
   }).join('') + '</div>';
-  h += listHtml(L[state.day], state.day, true);
   h += '<h2>Bo\'limlar</h2><div class="tiles">' +
-    tile('overdue', '⏰', 'Muddati o\'tganlar', L.overdue.length + ' ta', money(od), 'red') +
-    tile('debtors', '👥', 'Barcha qarzdorlar', L.debtors.length + ' ta', 'Qarz: ' + money(debt)) +
     tile('report', '📊', 'Moliyaviy hisobot', pctFmt(r.collectPct), 'Bu oy yig\'ish foizi') +
     tile('cash', '💰', 'Kassa', cash == null ? '—' : money(cash), 'Kassa hisoboti', 'green') +
     '<button class="tile wide" onclick="openNewContract()"><div class="ic">📝</div><div class="t">Yangi shartnoma</div>' +
     '<div class="s">Yangi mijoz qo\'shish — Google Sheet\'ga ham yoziladi</div></button>' +
     '</div>';
   return h;
+}
+function toggleAcc(k) {
+  state.open = state.open === k ? null : k;
+  render();
+  if (state.open) { var el = document.getElementById('acc-' + k); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
 }
 function goTab(t) {
   if (t === 'cash') { state.scrollCash = true; t = 'report'; }
@@ -741,7 +774,8 @@ var TAB_TEXT = {
   today: { empty: 'Bugun to\'lov kuni bo\'lgan mijoz yo\'q', sumL: 'Bugun kutilmoqda' },
   tomorrow: { empty: 'Ertaga to\'lov kuni bo\'lgan mijoz yo\'q', sumL: 'Ertaga kutilmoqda' },
   overdue: { empty: 'Muddati o\'tgan qarz yo\'q 🎉', sumL: 'Muddati o\'tgan' },
-  debtors: { empty: 'Qarzdorlar yo\'q', sumL: 'Jami qolgan qarz' }
+  debtors: { empty: 'Qarzdorlar yo\'q', sumL: 'Jami qolgan qarz' },
+  paid: { empty: 'Hali to\'liq to\'lab bo\'lgan mijoz yo\'q', sumL: 'Jami to\'langan' }
 };
 
 function listHtml(items, tab, noSearch) {
@@ -751,6 +785,10 @@ function listHtml(items, tab, noSearch) {
     t = { empty: dnFmt(dn) + ' kuni to\'lov kuni bo\'lgan mijoz yo\'q', sumL: dnFmt(dn) + ' kuni' + (tab === 'yesterday' ? ' to\'lanmagan' : ' kutilmoqda') };
   }
   var total = tab === 'debtors' ? sum(items, function (x) { return x.c.debt; }) : sum(items, function (x) { return x.amt; });
+  if (noSearch === 'acc') {
+    if (!items.length) return '<div class="empty" style="padding:18px 10px">' + t.empty + '</div>';
+    return items.map(function (x, i) { return cardHtml(x, tab, i); }).join('');
+  }
   var h = '<div class="summary"><div><b>' + items.length + '</b><span>mijoz</span></div>' +
           '<div><b>' + money(total) + '</b><span>' + t.sumL + '</span></div></div>';
   if (!items.length) return h + '<div class="empty">' + t.empty + '</div>';
@@ -765,12 +803,15 @@ function cardHtml(x, tab, i) {
   if (tab === 'yesterday') pill = '<span class="pill red">' + money(x.amt) + '</span>';
   else if (tab === 'today') pill = '<span class="pill amber">' + money(x.amt) + '</span>';
   else if (tab === 'tomorrow') pill = '<span class="pill blue">' + money(x.amt) + '</span>';
+  else if (tab === 'paid') pill = '<span class="pill green">✓ To\'langan</span>';
   else if (c.overdue > 0) pill = '<span class="pill red">' + c.daysLate + ' kun</span>';
   else pill = '<span class="pill green">Vaqtida</span>';
   var kassa = state.kassa === 'all' ? ' · ' + esc(kassaName(c.k)) : '';
   var ph = c.phoneObj;
   var search = (c.client + ' ' + c.id + ' ' + c.phone + ' ' + c.model).toLowerCase();
-  var dueLine = (tab === 'debtors' && c.overdue === 0 && c.next)
+  var dueLine = tab === 'paid'
+    ? '<div><span>Jami to\'langan</span><b>' + money(c.paid) + '</b></div>'
+    : (tab === 'debtors' && c.overdue === 0 && c.next)
     ? '<div><span>Keyingi to\'lov</span><b>' + dnFmt(c.next.dn) + ' · ' + money(c.next.amt) + '</b></div>'
     : '<div><span>Kechikkan kunlar</span><b' + (c.daysLate ? ' class="red"' : '') + '>' + (c.daysLate || 0) + '</b></div>';
   var ref = '\'' + c.k + '\',' + c.row;
@@ -787,7 +828,7 @@ function cardHtml(x, tab, i) {
     '<div class="phone">📞 ' + esc(c.phone || '—') + '</div>' +
     '<div class="actions">' +
       (ph ? '<a class="btn-call" href="tel:' + ph.tel + '">Qo\'ng\'iroq</a>' : '<button class="btn-call" disabled style="opacity:.4">Raqam yo\'q</button>') +
-      '<button class="btn-copy" onclick="copyMsg(\'' + tab + '\',' + i + ')">Xabar nusxalash</button>' +
+      (tab === 'paid' ? '' : '<button class="btn-copy" onclick="copyMsg(\'' + tab + '\',' + i + ')">Xabar nusxalash</button>') +
     '</div>' +
     '<div class="actions" style="margin-top:8px"><button class="btn-pay" onclick="openPay(' + ref + ')">＋ To\'lov kiritish</button>' +
     '<button class="btn-pay" onclick="openDetail(' + ref + ')">Batafsil</button></div>' +
