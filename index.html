@@ -191,6 +191,18 @@
   .kassa-box .big { font-size: 24px; font-weight: 800; color: var(--pri); }
   .muted { color: var(--muted); }
   .acc { display: flex; flex-direction: column; gap: 9px; }
+  .bad-date { background: rgba(245,158,11,.14); color: var(--ink); border: 1px solid rgba(245,158,11,.45); border-radius: 10px; padding: 7px 9px; font-size: 12.5px; margin: 8px 0; }
+  .cards { display: block; }
+  /* Keng ekran (kompyuter): butun kenglik ishlatiladi, kartalar bir necha ustunda */
+  @media (min-width: 900px) {
+    main, #listView .body { max-width: none; padding-left: 24px; padding-right: 24px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 12px; align-items: start; }
+    .cards .card { margin-bottom: 0; }
+    .acc { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+    .tiles { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+    .home-top { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+    .home-top .hero { margin-bottom: 0; }
+  }
   .acc-item { background: var(--card); border-radius: 14px; box-shadow: 0 1px 2px var(--shadow); overflow: hidden;
     border-left: 5px solid var(--acc, var(--pri)); scroll-margin-top: 150px; }
   .acc-item.amber { --acc: #f59e0b; --acc-soft: var(--amber-soft); --acc-ink: var(--amber); }
@@ -340,7 +352,7 @@ function showSetup(errMsg) {
 function showSettings() {
   if (confirm('Sozlamalar\n\nOK — havola yoki PIN-kodni o\'zgartirish\nBekor — orqaga')) showSetup('');
 }
-var APP_VER = '9';
+var APP_VER = '10';
 if ('serviceWorker' in navigator) window.addEventListener('load', function () {
   // Yangi versiya chiqqan bo'lsa — darhol yuklab, sahifani bir marta yangilaymiz
   var had = !!navigator.serviceWorker.controller, reloaded = false;
@@ -402,7 +414,25 @@ function normModel(m) {
 var DATA = null, TODAY = 0, CUR_MK = 0;
 var state = { kassa: 'all', tab: 'home', open: null, month: null, modelScope: 'month', q: '' };
 
+/** Sheet'dagi yil xatosi (masalan 15.11.0206): sotuv yiliga qarab tuzatib hisoblaymiz */
+function fixYear(c) {
+  c.firstBad = null;
+  var p = String(c.first || '').split('-');
+  if (p.length !== 3) return;
+  var y = +p[0];
+  if (y >= 2000 && y <= 2100) return;
+  var sy = c.sale ? +String(c.sale).split('-')[0] : new Date().getUTCFullYear();
+  var fixed = sy + '-' + p[1] + '-' + p[2];
+  if (c.sale && fixed < c.sale) fixed = (sy + 1) + '-' + p[1] + '-' + p[2];
+  c.firstBad = p[2] + '.' + p[1] + '.' + p[0];
+  c.first = fixed;
+}
+function badDateNote(c) {
+  return c.firstBad ? '<div class="bad-date">⚠️ Google Sheet\'da 1-to\'lov sanasi xato yozilgan: <b>' + esc(c.firstBad) +
+    '</b>. Ilova uni <b>' + dnFmt(isoToDn(c.first)) + '</b> deb hisobladi — Sheet\'da tuzatib qo\'ying.</div>' : '';
+}
 function prep(c) {
+  fixYear(c);
   c.dues = [];
   for (var i = 0; i < c.term; i++) c.dues.push(addMonthsDn(c.first, i));
   c.cap = c.total > EPS ? c.total : c.term * c.monthly;
@@ -712,12 +742,12 @@ function homeHtml(cs, L) {
     return '<button class="tile ' + (cls || '') + '" onclick="goTab(\'' + tab + '\')"><div class="ic">' + ic + '</div>' +
       '<div class="t">' + t + '</div><div class="n">' + n + '</div><div class="s">' + s + '</div></button>';
   };
-  var h = '<div class="hero"><div class="l">💰 Kassada pul' + (state.kassa === 'all' ? ' (ikkala kassa)' : ' — ' + esc(kassaName(state.kassa))) + '</div>' +
+  var h = '<div class="home-top"><div class="hero"><div class="l">💰 Kassada pul' + (state.kassa === 'all' ? ' (ikkala kassa)' : ' — ' + esc(kassaName(state.kassa))) + '</div>' +
     '<div class="v">' + (cash == null ? '—' : money(cash)) + '</div>' +
     '<div class="row"><div>Jami qarz<b>' + money(debt) + '</b></div><div>Muddati o\'tgan<b>' + money(od) + '</b></div>' +
     '<div>' + esc(UZ_MONTHS[CUR_MK % 12]) + ' yig\'ildi<b>' + money(r.collected) + '</b></div></div></div>';
-  h += '<button class="new-btn" onclick="openNewContract()">＋ Yangi shartnoma</button>';
-  h += '<input id="hq" class="search home-search" type="search" placeholder="🔍 Mijozni qidirish: ism, ID yoki telefon">' +
+  h += '<div><button class="new-btn" onclick="openNewContract()">＋ Yangi shartnoma</button>';
+  h += '<input id="hq" class="search home-search" type="search" placeholder="🔍 Mijozni qidirish: ism, ID yoki telefon"></div></div>' +
     '<div id="hres"></div>';
   var secs = homeSecs(cs, L);
   var item = function (x) {
@@ -856,8 +886,9 @@ function listHtml(items, tab, noSearch) {
           '<div><b>' + money(total) + '</b><span>' + t.sumL + '</span></div></div>';
   if (!items.length) return h + '<div class="empty">' + t.empty + '</div>';
   if (!noSearch) h += '<input id="q" class="search" type="search" placeholder="Ism, ID yoki telefon bo\'yicha qidirish">';
+  h += '<div class="cards">';
   items.forEach(function (x, i) { h += cardHtml(x, tab, i); });
-  return h + '<div class="empty" id="nores" style="display:none">Hech narsa topilmadi</div>';
+  return h + '</div><div class="empty" id="nores" style="display:none">Hech narsa topilmadi</div>';
 }
 
 function cardHtml(x, tab, i) {
@@ -881,6 +912,7 @@ function cardHtml(x, tab, i) {
   return '<div class="card" data-s="' + esc(search) + '">' +
     '<div class="hd tap" onclick="openDetail(' + ref + ')"><div><div class="name">' + esc(c.client) + ' <span class="more">›</span></div>' +
     '<div class="sub">' + esc(c.id) + ' · ' + esc(c.model || '—') + kassa + '</div></div>' + pill + '</div>' +
+    badDateNote(c) +
     '<div class="grid">' +
       '<div><span>Oylik to\'lov</span><b>' + money(c.monthly) + '</b></div>' +
       '<div><span>Muddati o\'tgan</span><b' + (c.overdue ? ' class="red"' : '') + '>' + money(c.overdue) + '</b></div>' +
@@ -1133,6 +1165,7 @@ function openDetail(k, row, done) {
     done = null;
   }
   if (c.app) h += '<div style="margin-bottom:8px"><span class="app-tag">📱 Ilova orqali qo\'shilgan</span></div>';
+  h += badDateNote(c);
   if (done) {
     var head = done.kind === 'set' ? (done.amt ? mkLabel(done.mk) + ' summasi <b>' + money(done.amt) + '</b> ga o\'zgartirildi' : mkLabel(done.mk) + ' to\'lovi <b>o\'chirildi</b>')
       : done.kind === 'undo' ? '↩️ <b>' + money(done.amt) + '</b> bekor qilindi — ' + mkLabel(done.mk)
