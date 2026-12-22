@@ -211,8 +211,8 @@
   .acc-ch { font-size: 22px; color: var(--muted); transition: transform .2s; line-height: 1; }
   .acc-item.open .acc-ch { transform: rotate(90deg); }
   .acc-item.open .acc-hd { border-bottom: 1px solid var(--line); background: var(--acc-soft); }
-  .acc-body { padding: 10px 10px 2px; background: var(--bg); }
-  .acc-body .card { box-shadow: 0 1px 3px var(--shadow); }
+  #listView { z-index: 24; }
+  .lv-n { min-width: 38px; padding: 5px 11px; border-radius: 999px; background: rgba(255,255,255,.2); color: #fff; font-weight: 800; font-size: 15px; text-align: center; }
   .new-btn { display: block; width: 100%; background: var(--pri); color: #fff; border: 0; border-radius: 14px; padding: 13px;
     font-size: 16px; font-weight: 800; cursor: pointer; margin-bottom: 10px; box-shadow: 0 2px 8px rgba(15,118,110,.25); }
   [data-theme="dark"] .new-btn { color: #062925; }
@@ -619,6 +619,7 @@ function render() {
   if (state.tab === 'report') drawCharts(cs);
   var s = document.getElementById('q');
   if (s) { s.value = state.q; s.oninput = function () { state.q = s.value; filterCards(); }; filterCards(); }
+  if (LIST_K) fillList();
   var hs = document.getElementById('hq');
   if (hs) { hs.value = state.q; hs.oninput = function () { state.q = hs.value; homeSearch(); }; homeSearch(); }
 }
@@ -707,32 +708,15 @@ function homeHtml(cs, L) {
   h += '<button class="new-btn" onclick="openNewContract()">＋ Yangi shartnoma</button>';
   h += '<input id="hq" class="search home-search" type="search" placeholder="🔍 Mijozni qidirish: ism, ID yoki telefon">' +
     '<div id="hres"></div>';
-  var sumA = function (a) { return sum(a, function (x) { return x.amt; }); };
-  var maxLate = L.overdue.reduce(function (m, x) { return Math.max(m, x.c.daysLate || 0); }, 0);
-  var secs = [
-    { k: 'yesterday', ic: '⚠️', t: lbl.y + (VIEW_DN == null ? ' to\'lamadi' : ' — to\'lamadi'), s: money(sumA(L.yesterday)) + ' to\'lanmagan', c: 'amber' },
-    { k: 'today', ic: '📅', t: lbl.t + (VIEW_DN == null ? ' to\'lov kuni' : ' — to\'lov kuni'), s: money(sumA(L.today)) + ' kutilmoqda', c: 'blue' },
-    { k: 'tomorrow', ic: '⏭️', t: lbl.m + (VIEW_DN == null ? ' to\'lov kuni' : ' — to\'lov kuni'), s: money(sumA(L.tomorrow)) + ' kutilmoqda', c: 'teal' },
-    { k: 'overdue', ic: '⏰', t: 'Muddati o\'tganlar', s: money(od) + (maxLate ? ' · eng uzoq ' + maxLate + ' kun' : ''), c: 'red' },
-    { k: 'debtors', ic: '👥', t: 'Barcha qarzdorlar', s: 'Qolgan qarz: ' + money(debt), c: 'violet' },
-    { k: 'paid', ic: '✅', t: 'To\'lab bo\'lganlar', s: money(sumA(L.paid)) + ' to\'langan', c: 'green' }
-  ];
-  h += '<h2>Mijozlar</h2><div class="acc">' + secs.map(function (x) {
-    var open = state.open === x.k;
-    return '<div class="acc-item ' + x.c + (open ? ' open' : '') + '" id="acc-' + x.k + '">' +
-      '<button class="acc-hd" onclick="toggleAcc(\'' + x.k + '\')" aria-expanded="' + open + '">' +
+  var secs = homeSecs(cs, L);
+  var item = function (x) {
+    return '<div class="acc-item ' + x.c + '" id="acc-' + x.k + '">' +
+      '<button class="acc-hd" onclick="openList(\'' + x.k + '\')">' +
       '<span class="acc-ic">' + x.ic + '</span><span class="acc-tx"><b>' + x.t + '</b><small>' + x.s + '</small></span>' +
-      '<span class="acc-n">' + L[x.k].length + '</span><span class="acc-ch">›</span></button>' +
-      (open ? '<div class="acc-body">' + listHtml(L[x.k], x.k, 'acc') + '</div>' : '') + '</div>';
-  }).join('') + '</div>';
-  var kOpen = state.open === 'cash';
-  var hasX = kassaList().some(function (k) { return k.xisobot; });
-  h += '<h2>Kassa</h2><div class="acc"><div class="acc-item teal' + (kOpen ? ' open' : '') + '" id="acc-cash">' +
-    '<button class="acc-hd" onclick="toggleAcc(\'cash\')" aria-expanded="' + kOpen + '">' +
-    '<span class="acc-ic">💰</span><span class="acc-tx"><b>Kassada pul</b><small>' +
-    (hasX ? (state.kassa === 'all' ? 'Ikkala kassa' : esc(kassaName(state.kassa))) + ' · batafsil' : 'Ulanmagan — bosing') +
-    '</small></span><span class="acc-n" style="min-width:auto">' + (cash == null ? '—' : money(cash)) + '</span><span class="acc-ch">›</span></button>' +
-    (kOpen ? '<div class="acc-body">' + kassaHtml() + '</div>' : '') + '</div></div>';
+      '<span class="acc-n"' + (x.k === 'cash' ? ' style="min-width:auto"' : '') + '>' + x.n + '</span><span class="acc-ch">›</span></button></div>';
+  };
+  h += '<h2>Mijozlar</h2><div class="acc">' + secs.filter(function (x) { return x.k !== 'cash'; }).map(item).join('') + '</div>';
+  h += '<h2>Kassa</h2><div class="acc">' + secs.filter(function (x) { return x.k === 'cash'; }).map(item).join('') + '</div>';
   h += '<h2>Bo\'limlar</h2><div class="tiles">' +
     tile('report', '📊', 'Moliyaviy hisobot', pctFmt(r.collectPct), 'Bu oy yig\'ish foizi') +
     '<button class="tile" onclick="openNewContract()"><div class="ic">📝</div><div class="t">Yangi shartnoma</div>' +
@@ -740,11 +724,70 @@ function homeHtml(cs, L) {
     '</div>';
   return h;
 }
-function toggleAcc(k) {
-  state.open = state.open === k ? null : k;
-  render();
-  if (state.open) { var el = document.getElementById('acc-' + k); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+/** Bosh ekrandagi bo'limlar: sarlavha, izoh, soni */
+function homeSecs(cs, L) {
+  var debt = sum(cs, function (c) { return Math.max(0, c.debt); });
+  var od = sum(cs, function (c) { return c.overdue; });
+  var cash = cashNow();
+  var lbl = VIEW_DN == null ? { y: 'Kecha', t: 'Bugun', m: 'Ertaga' } :
+    { y: dnFmt(TODAY - 1).slice(0, 5), t: dnFmt(TODAY).slice(0, 5), m: dnFmt(TODAY + 1).slice(0, 5) };
+  var sumA = function (a) { return sum(a, function (x) { return x.amt; }); };
+  var maxLate = L.overdue.reduce(function (m, x) { return Math.max(m, x.c.daysLate || 0); }, 0);
+  var hasX = kassaList().some(function (k) { return k.xisobot; });
+  return [
+    { k: 'yesterday', ic: '⚠️', t: lbl.y + (VIEW_DN == null ? ' to\'lamadi' : ' — to\'lamadi'), s: money(sumA(L.yesterday)) + ' to\'lanmagan', c: 'amber', n: L.yesterday.length },
+    { k: 'today', ic: '📅', t: lbl.t + (VIEW_DN == null ? ' to\'lov kuni' : ' — to\'lov kuni'), s: money(sumA(L.today)) + ' kutilmoqda', c: 'blue', n: L.today.length },
+    { k: 'tomorrow', ic: '⏭️', t: lbl.m + (VIEW_DN == null ? ' to\'lov kuni' : ' — to\'lov kuni'), s: money(sumA(L.tomorrow)) + ' kutilmoqda', c: 'teal', n: L.tomorrow.length },
+    { k: 'overdue', ic: '⏰', t: 'Muddati o\'tganlar', s: money(od) + (maxLate ? ' · eng uzoq ' + maxLate + ' kun' : ''), c: 'red', n: L.overdue.length },
+    { k: 'debtors', ic: '👥', t: 'Barcha qarzdorlar', s: 'Qolgan qarz: ' + money(debt), c: 'violet', n: L.debtors.length },
+    { k: 'paid', ic: '✅', t: 'To\'lab bo\'lganlar', s: money(sumA(L.paid)) + ' to\'langan', c: 'green', n: L.paid.length },
+    { k: 'cash', ic: '💰', t: 'Kassada pul', s: hasX ? (state.kassa === 'all' ? 'Ikkala kassa' : esc(kassaName(state.kassa))) + ' · batafsil' : 'Ulanmagan — bosing',
+      c: 'teal', n: cash == null ? '—' : money(cash) }
+  ];
 }
+
+/* ---------- Bo'lim oynasi (alohida ekran) ---------- */
+var LIST_K = null;
+function listViewHtml(k) {
+  var cs = contractsFor(state.kassa), L = buildLists(cs);
+  var x = homeSecs(cs, L).filter(function (s) { return s.k === k; })[0];
+  var kas = state.kassa === 'all' ? 'Hammasi' : kassaName(state.kassa);
+  var h = '<div class="dh lv-' + x.c + '"><button class="icon-btn" onclick="history.back()" aria-label="Orqaga">←</button>' +
+    '<div style="flex:1;min-width:0"><h3>' + x.ic + ' ' + x.t + '</h3><div class="sub">' + esc(kas) + ' · ' + x.s + '</div></div>' +
+    (k === 'cash' ? '' : '<span class="lv-n">' + x.n + '</span>') + '</div><div class="body">' + viewBarHtml();
+  h += k === 'cash' ? kassaHtml() : listHtml(L[k], k);
+  return h + '</div>';
+}
+function openList(k) {
+  LIST_K = k; state.q = '';
+  var el = document.getElementById('listView');
+  if (!el) {
+    el = document.createElement('div'); el.className = 'detail'; el.id = 'listView';
+    document.body.appendChild(el);
+    try { history.pushState({ nasiya: 'list' }, ''); } catch (e) {}
+  }
+  fillList();
+  el.scrollTop = 0;
+}
+function fillList() {
+  var el = document.getElementById('listView'); if (!el || !LIST_K) return;
+  el.innerHTML = listViewHtml(LIST_K);
+  var q = el.querySelector('#q');
+  if (q) { q.value = state.q; q.oninput = function () { state.q = q.value; filterCards(); }; filterCards(); }
+}
+function closeList() {
+  var el = document.getElementById('listView'); if (el) el.remove();
+  LIST_K = null; state.q = '';
+}
+// Telefon/brauzerdagi «orqaga» tugmasi: avval mijoz sahifasi, keyin bo'lim oynasi yopiladi
+window.addEventListener('popstate', function () {
+  if (document.getElementById('detail') && document.getElementById('listView')) {
+    closeDetail();
+    try { history.pushState({ nasiya: 'list' }, ''); } catch (e) {}
+    return;
+  }
+  if (document.getElementById('listView')) { closeList(); render(); }
+});
 function goTab(t) {
   if (t === 'cash') { state.scrollCash = true; t = 'report'; }
   state.tab = t; state.q = '';
