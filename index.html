@@ -1291,7 +1291,7 @@ function saveContract() {
   btn.disabled = true; btn.textContent = 'Yozilmoqda…'; msg.textContent = '';
   try { localStorage.setItem('nasiya.lastKassa', d.kassa); } catch (x) {}
   google.script.run.withSuccessHandler(function (res) {
-    var where = res.sheets.map(function (s) { return s.sheet + ' ' + s.row + '-qator'; }).join(', ');
+    var where = res.sheets.map(function (s) { return s.sheet + ' ' + s.row + '-qator' + (s.skipped ? ' (oldin yozilgan edi)' : ''); }).join(', ');
     closeDetail();
     load(function () {
       var ks = DATA.kassalar.filter(function (x) { return x.key === d.kassa; })[0];
