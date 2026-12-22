@@ -666,7 +666,8 @@ function kassaHtml() {
   if (!ks.some(function (k) { return k.xisobot; })) {
     var why = ks.map(function (k) { return k.xisobotError ? k.name + ': ' + k.xisobotError : ''; }).filter(Boolean).join('; ');
     return '<div class="kassa-box"><b>💰 Kassa</b><div class="note">' + (why ? esc(why) :
-      'Kassa summasini ko\'rish uchun Apps Script kodini yangilang (yangi Код.gs va «Новая версия»).') + '</div></div>';
+      'Kassa hali ulanmagan: Apps Script\'dagi kod eski. Ulash uchun: script.google.com → Код.gs ni yangi Code_kod.txt bilan almashtiring → 💾 → ' +
+      'Начать развертывание → Управление развертываниями → ✏️ → Версия: Новая версия → Начать развертывание. Keyin ilovada ↻ ni bosing.') + '</div></div>';
   }
   var h = '';
   if (ks.length > 1) {
@@ -724,11 +725,18 @@ function homeHtml(cs, L) {
       '<span class="acc-n">' + L[x.k].length + '</span><span class="acc-ch">›</span></button>' +
       (open ? '<div class="acc-body">' + listHtml(L[x.k], x.k, 'acc') + '</div>' : '') + '</div>';
   }).join('') + '</div>';
+  var kOpen = state.open === 'cash';
+  var hasX = kassaList().some(function (k) { return k.xisobot; });
+  h += '<h2>Kassa</h2><div class="acc"><div class="acc-item teal' + (kOpen ? ' open' : '') + '" id="acc-cash">' +
+    '<button class="acc-hd" onclick="toggleAcc(\'cash\')" aria-expanded="' + kOpen + '">' +
+    '<span class="acc-ic">💰</span><span class="acc-tx"><b>Kassada pul</b><small>' +
+    (hasX ? (state.kassa === 'all' ? 'Ikkala kassa' : esc(kassaName(state.kassa))) + ' · batafsil' : 'Ulanmagan — bosing') +
+    '</small></span><span class="acc-n" style="min-width:auto">' + (cash == null ? '—' : money(cash)) + '</span><span class="acc-ch">›</span></button>' +
+    (kOpen ? '<div class="acc-body">' + kassaHtml() + '</div>' : '') + '</div></div>';
   h += '<h2>Bo\'limlar</h2><div class="tiles">' +
     tile('report', '📊', 'Moliyaviy hisobot', pctFmt(r.collectPct), 'Bu oy yig\'ish foizi') +
-    tile('cash', '💰', 'Kassa', cash == null ? '—' : money(cash), 'Kassa hisoboti', 'green') +
-    '<button class="tile wide" onclick="openNewContract()"><div class="ic">📝</div><div class="t">Yangi shartnoma</div>' +
-    '<div class="s">Yangi mijoz qo\'shish — Google Sheet\'ga ham yoziladi</div></button>' +
+    '<button class="tile" onclick="openNewContract()"><div class="ic">📝</div><div class="t">Yangi shartnoma</div>' +
+    '<div class="s">Yangi mijoz qo\'shish</div></button>' +
     '</div>';
   return h;
 }
