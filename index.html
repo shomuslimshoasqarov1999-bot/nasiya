@@ -201,6 +201,7 @@
   .rate-in { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); font: inherit; font-size: 18px; font-weight: 700; box-sizing: border-box; }
   .rate-lb { display: block; font-size: 12.5px; color: var(--muted); margin: 12px 0 5px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chips button.on { background: var(--pri); border-color: var(--pri); color: #fff; }
   .chips button { padding: 7px 12px; border: 1px solid var(--line); background: var(--card2); color: var(--text); border-radius: 999px; font: inherit; font-weight: 700; cursor: pointer; }
   .calc-res { margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--pri-soft); color: var(--pri-ink); font-size: 20px; font-weight: 800; text-align: center; }
   .rate-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
@@ -404,7 +405,7 @@ function showSetup(errMsg) {
 function showSettings() {
   if (confirm('Sozlamalar\n\nOK — havola yoki PIN-kodni o\'zgartirish\nBekor — orqaga')) showSetup('');
 }
-var APP_VER = '15';
+var APP_VER = '16';
 if ('serviceWorker' in navigator) window.addEventListener('load', function () {
   // Yangi versiya chiqqan bo'lsa — darhol yuklab, sahifani bir marta yangilaymiz
   var had = !!navigator.serviceWorker.controller, reloaded = false;
@@ -791,12 +792,24 @@ function bankKey() { return localStorage.getItem('nasiya.bank') || 'ipak'; }
 function bankList() { return RATES && RATES.banks && RATES.banks.length ? RATES.banks : BANKS0; }
 function curBank() { var k = bankKey(); return bankList().filter(function (b) { return b.key === k; })[0] || bankList()[0]; }
 function manualRate() { var v = parseNum(localStorage.getItem('nasiya.manualRate')); return v > 0 ? v : null; }
-function curRate() { var b = curBank(); return b && b.sell ? b.sell : manualRate(); }
-function rateSrc() { var b = curBank(); return b && b.sell ? b.name : (manualRate() ? 'qo\'lda kiritilgan' : ''); }
+var VAR_UZ = { 'в кассе': 'Kassada', 'в приложении': 'Ilovada', 'в банкомате': 'Bankomatda' };
+function varName(v) { return VAR_UZ[String(v && v.name || '').toLowerCase()] || (v && v.name) || 'Asosiy'; }
+/** Tanlangan bank bo'limi (Kassada / Ilovada / Bankomatda) */
+function curVariant() {
+  var b = curBank();
+  if (!b || !b.variants || !b.variants.length) return null;
+  var want = localStorage.getItem('nasiya.variant.' + b.key) || b.variant;
+  return b.variants.filter(function (v) { return v.name === want; })[0] || b.variants[0];
+}
+function curRate() { var b = curBank(), v = curVariant(); return v && v.sell ? v.sell : b && b.sell ? b.sell : manualRate(); }
+function rateSrc() {
+  var b = curBank(), v = curVariant();
+  return b && b.sell ? b.name + (v ? ' (' + varName(v).toLowerCase() + ')' : '') : (manualRate() ? 'qo\'lda kiritilgan' : '');
+}
 function rateSub() {
   var b = curBank();
   if (RATE_LOADING && !curRate()) return 'Yuklanmoqda…';
-  return (b && b.sell ? esc(b.name) + ' · sotish' : manualRate() ? 'Qo\'lda kiritilgan kurs' : 'Kurs olinmadi — bosing') + ' · kalkulyator';
+  return (b && b.sell ? esc(rateSrc()) + ' · sotish' : manualRate() ? 'Qo\'lda kiritilgan kurs' : 'Kurs olinmadi — bosing') + ' · kalkulyator';
 }
 function parseNum(v) { var n = parseFloat(String(v == null ? '' : v).replace(/[\s\u00a0]/g, '').replace(',', '.')); return isFinite(n) ? n : null; }
 function som(n) { return n == null || isNaN(n) ? '—' : Math.round(n).toLocaleString('ru-RU') + ' so\'m'; }
@@ -821,14 +834,17 @@ function refreshRateUi() {
   }
 }
 function rateHtml() {
-  var b = curBank(), r = curRate();
+  var b = curBank(), r = curRate(), cv = curVariant(), buy = cv ? cv.buy : b && b.buy;
   var st = RATE_LOADING ? 'Yangilanmoqda…' :
-    b && b.sell ? esc(b.name) + ' saytidan · ' + esc(RATES.at || '') + (b.buy ? ' · olish: ' + num(b.buy) + ' so\'m' : '') :
+    b && b.sell ? esc(b.name) + ' saytidan · ' + esc(RATES.at || '') + (buy ? ' · olish: ' + num(buy) + ' so\'m' : '') :
     (RATE_ERR ? 'Kurs olinmadi: ' + esc(RATE_ERR) : b && b.error ? esc(b.name) + ': ' + esc(b.error) : 'Kurs hali olinmagan');
   var h = '<div class="kassa-box"><div class="muted" style="font-size:12.5px">Qaysi bank kursi bo\'yicha hisoblansin</div>' +
     '<div class="seg2" id="bankSeg">' + bankList().map(function (x) {
       return '<button data-b="' + esc(x.key) + '"' + (x.key === b.key ? ' class="on"' : '') + '>' + esc(x.name) + '</button>';
     }).join('') + '</div>' +
+    (b && b.variants && b.variants.length > 1 ? '<div class="chips" id="varSeg">' + b.variants.map(function (v) {
+      return '<button data-v="' + esc(v.name) + '"' + (cv && v.name === cv.name ? ' class="on"' : '') + '>' + esc(varName(v)) + ' · ' + num(v.sell) + '</button>';
+    }).join('') + '</div>' : '') +
     '<div class="rate-row" style="margin-top:14px"><div><div class="muted" style="font-size:12.5px">' + ic('dollar') + ' 1 $ — sotish (продажа) kursi</div>' +
     '<div class="big" id="rBig">' + (r ? num(r) + ' so\'m' : '—') + '</div></div>' +
     '<button class="btn" id="rRefresh"' + (RATE_LOADING ? ' disabled' : '') + '>↻ Yangilash</button></div>' +
@@ -838,7 +854,7 @@ function rateHtml() {
     '</div>';
   h += '<div class="kassa-box"><b>' + ic('wallet') + ' Kalkulyator</b>' +
     '<label class="rate-lb" for="cUsd">Dollar ($)</label><input id="cUsd" class="rate-in" inputmode="decimal" autocomplete="off" placeholder="masalan 100" value="' + esc(state.calcUsd || '') + '">' +
-    '<div class="chips">' + [50, 100, 150, 200, 300, 500, 1000].map(function (v) { return '<button data-v="' + v + '">' + v + ' $</button>'; }).join('') + '</div>' +
+    '<div class="chips" id="calcChips">' + [50, 100, 150, 200, 300, 500, 1000].map(function (v) { return '<button data-v="' + v + '">' + v + ' $</button>'; }).join('') + '</div>' +
     '<label class="rate-lb" for="cSom">So\'m</label><input id="cSom" class="rate-in" inputmode="decimal" autocomplete="off" placeholder="masalan 1 215 000">' +
     '<div class="calc-res" id="cRes">—</div>' +
     '<div class="note">Hisob: dollar × ' + (r ? num(r) + ' so\'m' : 'kurs') + (rateSrc() ? ' (' + esc(rateSrc()) + ')' : '') + '. So\'m yozsangiz — dollarga aylantiradi.</div></div>';
@@ -862,9 +878,12 @@ function bindRate() {
   };
   usd.oninput = function () { calc('usd'); };
   sm.oninput = function () { calc('som'); };
-  el.querySelectorAll('.chips button').forEach(function (b) { b.onclick = function () { usd.value = b.getAttribute('data-v'); calc('usd'); }; });
+  el.querySelectorAll('#calcChips button').forEach(function (b) { b.onclick = function () { usd.value = b.getAttribute('data-v'); calc('usd'); }; });
   el.querySelectorAll('#bankSeg button').forEach(function (b) {
     b.onclick = function () { localStorage.setItem('nasiya.bank', b.getAttribute('data-b')); refreshRateUi(); };
+  });
+  el.querySelectorAll('#varSeg button').forEach(function (b) {
+    b.onclick = function () { localStorage.setItem('nasiya.variant.' + curBank().key, b.getAttribute('data-v')); refreshRateUi(); };
   });
   el.querySelector('#rRefresh').onclick = function () { loadRates(true); };
   var mn = el.querySelector('#rManual');
