@@ -208,6 +208,11 @@
     .tiles { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
     .home-top { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; align-items: start; }
     .home-top .hero { margin-bottom: 0; }
+    /* Mijoz sahifasi: butun kenglik, ikki ustun */
+    .detail .body.wide { max-width: none; padding-left: 24px; padding-right: 24px; }
+    .dgrid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 22px; align-items: start; }
+    .dgrid .dcol > h2:first-child { margin-top: 4px; }
+    .body.wide .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
   .acc-item { background: var(--card); border-radius: 14px; box-shadow: 0 1px 2px var(--shadow); overflow: hidden;
     border-left: 5px solid var(--acc, var(--pri)); scroll-margin-top: 150px; }
@@ -231,7 +236,7 @@
   .acc-item.open .acc-hd { border-bottom: 1px solid var(--line); background: var(--acc-soft); }
   #listView { z-index: 24; }
   /* 3D: bo'limlar fondan ajralib turadi */
-  .card, .tile, .acc-item, .summary div, .kassa-box, .kv, .res, .form, .viewbar {
+  .card, .tile, .acc-item, .summary div, .kassa-box, .kv, .res, .form, .viewbar, .tbl-wrap, .kpis > div {
     box-shadow: var(--elev); border: var(--edge); }
   .acc-item { border-left: 5px solid var(--acc, var(--pri)); }
   .hero { box-shadow: 0 4px 14px rgba(0,140,190,.30); }
@@ -260,6 +265,7 @@
   .icon-btn { display: inline-flex; align-items: center; justify-content: center; }
   .icon-btn .i { width: 18px; height: 18px; }
   .muted-i { color: var(--muted); }
+  .kv a { color: var(--pri-ink); font-weight: 700; }
   .lv-n { min-width: 38px; padding: 5px 11px; border-radius: 999px; background: rgba(255,255,255,.2); color: #fff; font-weight: 800; font-size: 15px; text-align: center; }
   .new-btn { display: block; width: 100%; background: var(--pri); color: #fff; border: 0; border-radius: 14px; padding: 13px;
     font-size: 16px; font-weight: 800; cursor: pointer; margin-bottom: 10px; box-shadow: 0 2px 8px rgba(0,150,200,.30); }
@@ -388,7 +394,7 @@ function showSetup(errMsg) {
 function showSettings() {
   if (confirm('Sozlamalar\n\nOK — havola yoki PIN-kodni o\'zgartirish\nBekor — orqaga')) showSetup('');
 }
-var APP_VER = '11';
+var APP_VER = '12';
 if ('serviceWorker' in navigator) window.addEventListener('load', function () {
   // Yangi versiya chiqqan bo'lsa — darhol yuklab, sahifani bir marta yangilaymiz
   var had = !!navigator.serviceWorker.controller, reloaded = false;
@@ -1221,7 +1227,7 @@ function openDetail(k, row, done) {
   var msgDn = c.overdue > 0 ? c.lateSince : (c.next ? c.next.dn : null);
   var ref = '\'' + c.k + '\',' + c.row;
   var h = '<div class="dh"><button class="icon-btn" onclick="closeDetail()">' + ic('back') + '</button><div style="flex:1"><h3>' + esc(c.client) + '</h3>' +
-    '<div class="sub">' + esc(c.id) + ' · ' + esc(kassaName(c.k)) + '</div></div></div><div class="body">';
+    '<div class="sub">' + esc(c.id) + ' · ' + esc(kassaName(c.k)) + '</div></div></div><div class="body wide">';
   if (done && done.kind === 'new') {
     h += '<div class="ok-banner">' + ic('checkc') + ' Yangi shartnoma qo\'shildi — <b>' + esc(c.id) + '</b><div style="font-size:12px;margin-top:4px;opacity:.8">Jadvalda: ' + esc(done.where) + '</div></div>';
     done = null;
@@ -1238,6 +1244,7 @@ function openDetail(k, row, done) {
       (!done.kind ? '<button class="undo" onclick="undoPay(' + ref + ',' + done.mk + ',' + done.amt + ')">↩️ Bekor qilish</button>' : '') +
       '</div>';
   }
+  h += '<div class="dgrid"><div class="dcol">';
   h += '<div class="kpis">' +
     kpi('Qolgan qarz', money(c.debt), 'To\'langan: ' + money(c.paid)) +
     kpi('Muddati o\'tgan', '<span style="color:' + (c.overdue ? 'var(--red)' : 'inherit') + '">' + money(c.overdue) + '</span>', c.daysLate ? c.daysLate + ' kun kechikkan' : 'Kechikish yo\'q') +
@@ -1268,6 +1275,7 @@ function openDetail(k, row, done) {
     '<tr class="total"><td>Jami</td><td>' + money(c.paid) + '</td><td></td></tr></table></div>' +
     '<div class="note">' + ic('pencil') + ' — summani o\'zgartirish yoki o\'chirish (ikkala varaqda).</div>' : '<div class="empty" style="padding:16px">Hali to\'lov yo\'q</div>');
 
+  h += '</div><div class="dcol">';
   h += '<h2>Shartnoma</h2><div class="kv">' +
     kvRow('Sotuv sanasi', c.sale ? dnFmt(isoToDn(c.sale)) : '—') +
     kvRow('Birinchi to\'lov', dnFmt(c.dues[0])) +
@@ -1292,7 +1300,7 @@ function openDetail(k, row, done) {
     '</div>' +
     (c.app && c.paid <= EPS ? '<button class="btn-del" onclick="deleteContract(' + ref + ')">' + ic('trash') + ' Shartnomani o\'chirish</button>' +
       '<div class="note">Faqat ilova orqali qo\'shilgan va hali to\'lov yozilmagan shartnomani o\'chirish mumkin.</div>' : '') +
-    '</div>';
+    '</div></div></div>';
 
   var el = document.createElement('div');
   el.className = 'detail'; el.id = 'detail'; el.innerHTML = h;
