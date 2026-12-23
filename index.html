@@ -304,6 +304,7 @@
   <div class="seg" id="kassaSeg">
     <button data-k="k28">Kassa 28</button>
     <button data-k="kab">Kassa A&amp;B</button>
+    <button data-k="knew">Kassa NEW</button>
     <button data-k="all" class="on">Hammasi</button>
   </div>
   <div class="tabs" id="tabs">
@@ -394,7 +395,7 @@ function showSetup(errMsg) {
 function showSettings() {
   if (confirm('Sozlamalar\n\nOK — havola yoki PIN-kodni o\'zgartirish\nBekor — orqaga')) showSetup('');
 }
-var APP_VER = '13';
+var APP_VER = '14';
 if ('serviceWorker' in navigator) window.addEventListener('load', function () {
   // Yangi versiya chiqqan bo'lsa — darhol yuklab, sahifani bir marta yangilaymiz
   var had = !!navigator.serviceWorker.controller, reloaded = false;
@@ -782,7 +783,7 @@ function kassaHtml() {
   var h = '';
   if (ks.length > 1) {
     var c = cashNow();
-    h += '<div class="kassa-box"><div class="muted" style="font-size:12.5px">' + ic('wallet') + ' Ikkala kassada jami</div><div class="big">' + money(c) + '</div></div>';
+    h += '<div class="kassa-box"><div class="muted" style="font-size:12.5px">' + ic('wallet') + ' Barcha kassalarda jami</div><div class="big">' + money(c) + '</div></div>';
   }
   ks.forEach(function (k) {
     if (!k.xisobot) { h += '<div class="kassa-box"><b>' + esc(k.name) + '</b><div class="note">' + esc(k.xisobotError || 'Ma\'lumot yo\'q') + '</div></div>'; return; }
@@ -810,7 +811,7 @@ function homeHtml(cs, L) {
     return '<button class="tile ' + (cls || '') + '" onclick="goTab(\'' + tab + '\')"><div class="ic">' + ic + '</div>' +
       '<div class="t">' + t + '</div><div class="n">' + n + '</div><div class="s">' + s + '</div></button>';
   };
-  var h = '<div class="home-top"><div class="hero"><div class="l">' + ic('wallet') + ' Kassada pul' + (state.kassa === 'all' ? ' (ikkala kassa)' : ' — ' + esc(kassaName(state.kassa))) + '</div>' +
+  var h = '<div class="home-top"><div class="hero"><div class="l">' + ic('wallet') + ' Kassada pul' + (state.kassa === 'all' ? ' (barcha kassalar)' : ' — ' + esc(kassaName(state.kassa))) + '</div>' +
     '<div class="v">' + (cash == null ? '—' : money(cash)) + '</div>' +
     '<div class="row"><div>Jami qarz<b>' + money(debt) + '</b></div><div>Muddati o\'tgan<b>' + money(od) + '</b></div>' +
     '<div>' + esc(UZ_MONTHS[CUR_MK % 12]) + ' yig\'ildi<b>' + money(r.collected) + '</b></div></div></div>';
@@ -851,7 +852,7 @@ function homeSecs(cs, L) {
     { k: 'overdue', ic: 'clock', t: 'Muddati o\'tganlar', s: money(od) + (maxLate ? ' · eng uzoq ' + maxLate + ' kun' : ''), c: 'red', n: L.overdue.length },
     { k: 'debtors', ic: 'users', t: 'Barcha qarzdorlar', s: 'Qolgan qarz: ' + money(debt), c: 'violet', n: L.debtors.length },
     { k: 'paid', ic: 'checkc', t: 'To\'lab bo\'lganlar', s: money(sumA(L.paid)) + ' to\'langan', c: 'green', n: L.paid.length },
-    { k: 'cash', ic: 'wallet', t: 'Kassada pul', s: hasX ? (state.kassa === 'all' ? 'Ikkala kassa' : esc(kassaName(state.kassa))) + ' · batafsil' : 'Ulanmagan — bosing',
+    { k: 'cash', ic: 'wallet', t: 'Kassada pul', s: hasX ? (state.kassa === 'all' ? 'Barcha kassalar' : esc(kassaName(state.kassa))) + ' · batafsil' : 'Ulanmagan — bosing',
       c: 'teal', n: cash == null ? '—' : money(cash) }
   ];
 }
@@ -1273,7 +1274,7 @@ function openDetail(k, row, done) {
   h += '<h2>Oylar bo\'yicha kelgan to\'lovlar</h2>' + (pm.length ? '<div class="tbl-wrap"><table><tr><th>Oy</th><th>Summa</th><th></th></tr>' +
     pm.map(function (m) { return '<tr><td>' + mkLabel(m) + '</td><td>' + money(c.pays[m]) + '</td><td><button class="edit-btn" onclick="openEdit(' + ref + ',' + m + ')">' + ic('pencil') + '</button></td></tr>'; }).join('') +
     '<tr class="total"><td>Jami</td><td>' + money(c.paid) + '</td><td></td></tr></table></div>' +
-    '<div class="note">' + ic('pencil') + ' — summani o\'zgartirish yoki o\'chirish (ikkala varaqda).</div>' : '<div class="empty" style="padding:16px">Hali to\'lov yo\'q</div>');
+    '<div class="note">' + ic('pencil') + ' — summani o\'zgartirish yoki o\'chirish (Google Sheet\'da ham).</div>' : '<div class="empty" style="padding:16px">Hali to\'lov yo\'q</div>');
 
   h += '</div><div class="dcol">';
   h += '<h2>Shartnoma</h2><div class="kv">' +
@@ -1319,7 +1320,7 @@ function nextId(k) {
   var ids = ks ? (ks.ids || ks.contracts.slice().sort(function (a, b) { return a.row - b.row; }).map(function (c) { return c.id; })) : [];
   var max = 0, fmt = { p: 'S', sp: '', w: 3 };
   ids.forEach(function (id) {
-    var m = /^([A-Za-z]+)(\s*)(\d+)$/.exec(String(id).trim());
+    var m = /^([A-Za-z]*)(\s*)(\d+)$/.exec(String(id).trim());
     if (!m) return;
     if (+m[3] > max) max = +m[3];
     fmt = { p: m[1], sp: m[2] ? ' ' : '', w: m[3].length };
@@ -1410,8 +1411,8 @@ function ncErrors(d) {
 function ncCalc() {
   var d = ncRead();
   var ks = DATA.kassalar.filter(function (x) { return x.key === d.kassa; })[0];
-  var sn = { k28: 'Shomuslim va 28-Shartnoma', kab: 'Shomuslim va Shartnoma' }[d.kassa] || '';
-  document.getElementById('nSheets').textContent = sn ? 'Yoziladigan varaqlar: «' + sn.replace(' va ', '» va «') + '»' : '';
+  var ws = ks && ks.writeSheets ? ks.writeSheets : ({ k28: ['Shomuslim', '28-Shartnoma'], kab: ['Shomuslim', 'Shartnoma'] }[d.kassa] || []);
+  document.getElementById('nSheets').textContent = ws.length ? (ws.length > 1 ? 'Yoziladigan varaqlar: «' : 'Yoziladigan varaq: «') + ws.join('» va «') + '»' : '';
   var st = d.cost != null ? d.cost - d.initial : null;
   var total = d.term && d.monthly ? d.term * d.monthly : null;
   var profit = st != null && total != null ? total - st : null;
@@ -1463,7 +1464,7 @@ function saveContract() {
 }
 function deleteContract(k, row) {
   var c = findC(k, row); if (!c) return;
-  if (!confirm(c.client + ' (' + c.id + ') shartnomasi Google Sheet\'dan o\'chirilsinmi?\n\nIkkala varaqdagi kiritilgan ma\'lumotlar tozalanadi.')) return;
+  if (!confirm(c.client + ' (' + c.id + ') shartnomasi Google Sheet\'dan o\'chirilsinmi?\n\nJadvaldagi kiritilgan ma\'lumotlar tozalanadi.')) return;
   toast('O\'chirilmoqda…');
   google.script.run.withSuccessHandler(function () {
     closeDetail(); load(function () { toast('Shartnoma o\'chirildi'); });
@@ -1473,7 +1474,7 @@ function deleteContract(k, row) {
 /* ---------- Tuzatish / o'chirish / bekor qilish ---------- */
 function undoPay(k, row, mk, amt) {
   var c = findC(k, row); if (!c) return;
-  if (!confirm(c.client + ' (' + c.id + ')\n' + mkLabel(mk) + ' oyiga yozilgan ' + num(amt) + ' $ bekor qilinsinmi?\n\nIkkala varaqdan ayiriladi.')) return;
+  if (!confirm(c.client + ' (' + c.id + ')\n' + mkLabel(mk) + ' oyiga yozilgan ' + num(amt) + ' $ bekor qilinsinmi?\n\nGoogle Sheet\'dan ham ayiriladi.')) return;
   toast('Bekor qilinmoqda…');
   google.script.run.withSuccessHandler(function (res) {
     var where = res.map(function (r) { return r.sheet + ' ' + r.a1; }).join(', ');
