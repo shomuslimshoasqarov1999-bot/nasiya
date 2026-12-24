@@ -405,7 +405,7 @@ function showSetup(errMsg) {
 function showSettings() {
   if (confirm('Sozlamalar\n\nOK — havola yoki PIN-kodni o\'zgartirish\nBekor — orqaga')) showSetup('');
 }
-var APP_VER = '18';
+var APP_VER = '19';
 if ('serviceWorker' in navigator) window.addEventListener('load', function () {
   // Yangi versiya chiqqan bo'lsa — darhol yuklab, sahifani bir marta yangilaymiz
   var had = !!navigator.serviceWorker.controller, reloaded = false;
@@ -794,12 +794,18 @@ function curBank() { var k = bankKey(); return bankList().filter(function (b) { 
 function manualRate() { var v = parseNum(localStorage.getItem('nasiya.manualRate')); return v > 0 ? v : null; }
 var VAR_UZ = { 'в кассе': 'Kassada', 'в приложении': 'Ilovada', 'в банкомате': 'Bankomatda' };
 function varName(v) { return VAR_UZ[String(v && v.name || '').toLowerCase()] || (v && v.name) || 'Asosiy'; }
-/** Tanlangan bank bo'limi (Kassada / Ilovada / Bankomatda) */
+/** Bankning ko'rsatiladigan bo'limlari: faqat «В кассе» (kassadagi kurs) */
+function bankVariants(b) {
+  if (!b || !b.variants || !b.variants.length) return [];
+  var k = b.variants.filter(function (v) { return /касс/i.test(v.name); });
+  return k.length ? k : b.variants;
+}
+/** Tanlangan bank bo'limi */
 function curVariant() {
-  var b = curBank();
-  if (!b || !b.variants || !b.variants.length) return null;
-  var want = localStorage.getItem('nasiya.variant.' + b.key) || b.variant;
-  return b.variants.filter(function (v) { return v.name === want; })[0] || b.variants[0];
+  var vs = bankVariants(curBank());
+  if (!vs.length) return null;
+  var want = localStorage.getItem('nasiya.variant.' + curBank().key);
+  return vs.filter(function (v) { return v.name === want; })[0] || vs[0];
 }
 function curRate() { var b = curBank(), v = curVariant(); return v && v.sell ? v.sell : b && b.sell ? b.sell : manualRate(); }
 function rateSrc() {
@@ -842,7 +848,7 @@ function rateHtml() {
     '<div class="seg2" id="bankSeg">' + bankList().map(function (x) {
       return '<button data-b="' + esc(x.key) + '"' + (x.key === b.key ? ' class="on"' : '') + '>' + esc(x.name) + '</button>';
     }).join('') + '</div>' +
-    (b && b.variants && b.variants.length > 1 ? '<div class="chips" id="varSeg">' + b.variants.map(function (v) {
+    (bankVariants(b).length > 1 ? '<div class="chips" id="varSeg">' + bankVariants(b).map(function (v) {
       return '<button data-v="' + esc(v.name) + '"' + (cv && v.name === cv.name ? ' class="on"' : '') + '>' + esc(varName(v)) + ' · ' + num(v.sell) + '</button>';
     }).join('') + '</div>' : '') +
     '<div class="rate-row" style="margin-top:14px"><div><div class="muted" style="font-size:12.5px">' + ic('dollar') + ' 1 $ — sotish (продажа) kursi</div>' +
@@ -1449,8 +1455,9 @@ function detailSomRows(c) {
 function rateOptions() {
   var o = [];
   bankList().forEach(function (b) {
-    if (b.variants && b.variants.length) b.variants.forEach(function (v) {
-      o.push({ b: b.key, v: v.name, t: b.name + ' · ' + varName(v).toLowerCase(), r: v.sell });
+    var vs = bankVariants(b);
+    if (vs.length) vs.forEach(function (v) {
+      o.push({ b: b.key, v: v.name, t: b.name + (vs.length > 1 ? ' · ' + varName(v).toLowerCase() : ''), r: v.sell });
     });
     else o.push({ b: b.key, v: '', t: b.name, r: b.sell || (b.key === bankKey() ? manualRate() : null) });
   });
