@@ -311,12 +311,7 @@
     <button class="icon-btn" id="reload" title="Yangilash"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
     <button class="icon-btn" id="settingsBtn" title="Sozlamalar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.2 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.3a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.2.1a2 2 0 0 1 1 1.7v.6a2 2 0 0 1-1 1.7l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.3a2 2 0 0 1 1 1.7v.2a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.3a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.7v-.6a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.3a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
   </div>
-  <div class="seg" id="kassaSeg">
-    <button data-k="k28">Kassa 28</button>
-    <button data-k="kab">Kassa A&amp;B</button>
-    <button data-k="knew">Kassa NEW</button>
-    <button data-k="all" class="on">Hammasi</button>
-  </div>
+  <div class="seg" id="kassaSeg" style="display:none"></div>
   <div class="tabs" id="tabs">
     <button data-t="home" class="on"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2z"/></svg> Bosh</button>
     <button data-t="overdue">Muddati o'tganlar<span class="badge" id="b-overdue">·</span></button>
@@ -397,7 +392,11 @@ function showSetup(errMsg) {
     if (pin.replace(/[^A-Za-z0-9]/g, '').length < 8) { err.textContent = 'PIN-kodni to\'liq kiriting'; return; }
     btn.disabled = true; btn.textContent = 'Tekshirilmoqda…'; err.textContent = '';
     apiCall('ping', [], { url: url, pin: pin }).then(function () {
-      setCfg({ url: url, pin: pin }); el.remove(); load();
+      // Boshqa foydalanuvchi kirgan bo'lishi mumkin — oldingisining ma'lumoti ekranda qolmasin
+      setCfg({ url: url, pin: pin }); el.remove();
+      DATA = null; LIST_K = null;
+      ['detail', 'listView', 'paySheet'].forEach(function (i) { var x = document.getElementById(i); if (x) x.remove(); });
+      load();
     }, function (e) { btn.disabled = false; btn.textContent = 'Kirish'; err.textContent = e.message || 'Xato'; });
   };
   var cancel = document.getElementById('sCancel'); if (cancel) cancel.onclick = function () { el.remove(); };
@@ -405,7 +404,7 @@ function showSetup(errMsg) {
 function showSettings() {
   if (confirm('Sozlamalar\n\nOK — havola yoki PIN-kodni o\'zgartirish\nBekor — orqaga')) showSetup('');
 }
-var APP_VER = '19';
+var APP_VER = '20';
 if ('serviceWorker' in navigator) window.addEventListener('load', function () {
   // Yangi versiya chiqqan bo'lsa — darhol yuklab, sahifani bir marta yangilaymiz
   var had = !!navigator.serviceWorker.controller, reloaded = false;
@@ -692,9 +691,22 @@ function load(cb) {
   }).getData();
 }
 
-var REAL_TODAY = 0, VIEW_DN = null;
+var REAL_TODAY = 0, VIEW_DN = null, ONE_KASSA = false;
+/** Kassa tugmalari server bergan kassalardan yasaladi; foydalanuvchida bitta kassa bo'lsa — tugmalar kerak emas */
+function kassaSegInit() {
+  var ks = DATA.kassalar, one = ks.length === 1;
+  if (one) state.kassa = ks[0].key;
+  else if (ONE_KASSA || !ks.some(function (k) { return k.key === state.kassa; })) state.kassa = 'all';
+  ONE_KASSA = one;
+  var seg = document.getElementById('kassaSeg');
+  seg.style.display = one ? 'none' : '';
+  seg.innerHTML = one ? '' : ks.concat([{ key: 'all', name: 'Hammasi' }]).map(function (k) {
+    return '<button data-k="' + esc(k.key) + '"' + (k.key === state.kassa ? ' class="on"' : '') + '>' + esc(k.name) + '</button>';
+  }).join('');
+}
 function onData(d) {
   DATA = d;
+  kassaSegInit();
   REAL_TODAY = isoToDn(d.today);
   applyView();
   if (state.month == null) state.month = CUR_MK;
@@ -1526,7 +1538,8 @@ function nextId(k) {
 }
 function openNewContract() {
   closeDetail();
-  var k = state.kassa === 'all' ? (localStorage.getItem('nasiya.lastKassa') || 'k28') : state.kassa;
+  var k = state.kassa === 'all' ? localStorage.getItem('nasiya.lastKassa') : state.kassa;
+  if (!DATA.kassalar.some(function (x) { return x.key === k; })) k = DATA.kassalar[0].key;
   var sale = REAL_TODAY, first = isoToDn(addMonthsIso(isoOf(sale), 1));
   var kOpts = DATA.kassalar.map(function (x) { return '<option value="' + x.key + '"' + (x.key === k ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
   var f = function (id, label, type, extra, req) {
@@ -1704,7 +1717,7 @@ function saveEdit(k, row, mk, del) {
   var q = (del || v === 0)
     ? c.client + ' (' + c.id + ')\n' + mkLabel(mk) + ' oyidagi ' + num(c.pays[mk] || 0) + ' $ butunlay o\'chirilsinmi?'
     : c.client + ' (' + c.id + ')\n' + mkLabel(mk) + ': ' + num(c.pays[mk] || 0) + ' $ → ' + num(v) + ' $ ga o\'zgartirilsinmi?';
-  if (!confirm(q + '\n\n«Shomuslim» va «Shartnoma» varaqlarida.')) return;
+  if (!confirm(q + '\n\nGoogle Sheet\'da ham o\'zgaradi.')) return;
   document.querySelectorAll('#paySheet button').forEach(function (b) { b.disabled = true; });
   msg.textContent = 'Saqlanmoqda…';
   google.script.run.withSuccessHandler(function (res) {
@@ -1714,7 +1727,7 @@ function saveEdit(k, row, mk, del) {
   }).withFailureHandler(function (e) {
     document.querySelectorAll('#paySheet button').forEach(function (b) { b.disabled = false; });
     msg.innerHTML = '<span style="color:var(--red)">' + esc(e && e.message || e) + '</span>';
-  }).setPayment(k, c.id, row, mk, del ? null : v);
+  }).setPayment(k, c.id, row, mk, del ? null : v, c.pays[mk] || 0);
 }
 
 /* ---------- To'lov kiritish ---------- */
