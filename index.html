@@ -353,6 +353,7 @@ function apiCall(action, args, cfg) {
         throw { message: 'Server javobi noto\'g\'ri. Havolani va Apps Script\'da «У кого есть доступ: Все» ekanini tekshiring.' };
       }
       if (!j.ok) throw { message: j.error, pin: j.pin };
+      if (j.warn) toast(j.warn, 6000);
       return j.data;
     }, function (e) { throw e && e.message ? e : { message: 'Internet bilan aloqa yo\'q' }; });
 }
@@ -404,7 +405,7 @@ function showSetup(errMsg) {
 function showSettings() {
   if (confirm('Sozlamalar\n\nOK — havola yoki PIN-kodni o\'zgartirish\nBekor — orqaga')) showSetup('');
 }
-var APP_VER = '20';
+var APP_VER = '21';
 if ('serviceWorker' in navigator) window.addEventListener('load', function () {
   // Yangi versiya chiqqan bo'lsa — darhol yuklab, sahifani bir marta yangilaymiz
   var had = !!navigator.serviceWorker.controller, reloaded = false;
@@ -1171,9 +1172,9 @@ function copyText(txt) {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, fallback);
   else fallback();
 }
-function toast(t) {
+function toast(t, ms) {
   var el = document.getElementById('toast'); el.textContent = t; el.classList.add('show');
-  setTimeout(function () { el.classList.remove('show'); }, 1600);
+  setTimeout(function () { el.classList.remove('show'); }, ms || 1600);
 }
 
 /* ---------- Hisobot ko'rinishi ---------- */
