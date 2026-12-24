@@ -405,7 +405,7 @@ function showSetup(errMsg) {
 function showSettings() {
   if (confirm('Sozlamalar\n\nOK — havola yoki PIN-kodni o\'zgartirish\nBekor — orqaga')) showSetup('');
 }
-var APP_VER = '17';
+var APP_VER = '18';
 if ('serviceWorker' in navigator) window.addEventListener('load', function () {
   // Yangi versiya chiqqan bo'lsa — darhol yuklab, sahifani bir marta yangilaymiz
   var had = !!navigator.serviceWorker.controller, reloaded = false;
@@ -1402,6 +1402,7 @@ function openDetail(k, row, done) {
     pm.map(function (m) { return '<tr><td>' + mkLabel(m) + '</td><td>' + money(c.pays[m]) + '</td><td><button class="edit-btn" onclick="openEdit(' + ref + ',' + m + ')">' + ic('pencil') + '</button></td></tr>'; }).join('') +
     '<tr class="total"><td>Jami</td><td>' + money(c.paid) + '</td><td></td></tr></table></div>' +
     '<div class="note">' + ic('pencil') + ' — summani o\'zgartirish yoki o\'chirish (Google Sheet\'da ham).</div>' : '<div class="empty" style="padding:16px">Hali to\'lov yo\'q</div>');
+  h += '<h2>' + ic('dollar') + ' Kurs kalkulyatori</h2><div class="kassa-box" id="dCalc">' + detailCalcHtml(c) + '</div>';
 
   h += '</div><div class="dcol">';
   h += '<h2>Shartnoma</h2><div class="kv">' +
@@ -1418,9 +1419,7 @@ function openDetail(k, row, done) {
     kvRow('Foyda', money(c.profit)) +
     kvRow('Umumiy summa', money(c.total)) +
     kvRow('Oylik to\'lov', money(c.monthly)) +
-    (curRate() ? kvRow('Oylik — so\'mda', som(c.monthly * curRate())) +
-      kvRow('Qolgan qarz — so\'mda', som(Math.max(0, c.debt) * curRate())) +
-      kvRow('Kurs', num(curRate()) + ' so\'m · ' + esc(rateSrc())) : '') +
+    '<div id="dSom" style="display:contents">' + detailSomRows(c) + '</div>' +
     '</div>';
   h += '<h2>Aloqa</h2><div class="kv">' +
     (phones.length ? phones.map(function (p) {
@@ -1437,6 +1436,66 @@ function openDetail(k, row, done) {
   el.className = 'detail'; el.id = 'detail'; el.innerHTML = h;
   document.body.appendChild(el);
   DETAIL_MSG = { c: c, amt: msgAmt, dn: msgDn };
+  bindDetailCalc(c);
+}
+/* ---------- Mijoz sahifasidagi kichik kurs kalkulyatori ---------- */
+function detailSomRows(c) {
+  var r = curRate();
+  return r ? kvRow('Oylik — so\'mda', som(c.monthly * r)) +
+    kvRow('Qolgan qarz — so\'mda', som(Math.max(0, c.debt) * r)) +
+    kvRow('Kurs', num(r) + ' so\'m · ' + esc(rateSrc())) : '';
+}
+/** Tanlash mumkin bo'lgan kurslar: har bank (va uning bo'limlari) */
+function rateOptions() {
+  var o = [];
+  bankList().forEach(function (b) {
+    if (b.variants && b.variants.length) b.variants.forEach(function (v) {
+      o.push({ b: b.key, v: v.name, t: b.name + ' · ' + varName(v).toLowerCase(), r: v.sell });
+    });
+    else o.push({ b: b.key, v: '', t: b.name, r: b.sell || (b.key === bankKey() ? manualRate() : null) });
+  });
+  return o;
+}
+function detailCalcHtml(c) {
+  var cb = bankKey(), cv = curVariant();
+  var opts = rateOptions().map(function (o) {
+    var on = o.b === cb && (!o.v || (cv && cv.name === o.v));
+    return '<button data-b="' + esc(o.b) + '" data-v="' + esc(o.v) + '"' + (on ? ' class="on"' : '') + '>' + esc(o.t) + (o.r ? ' · ' + num(o.r, 0) : '') + '</button>';
+  }).join('');
+  var q = [['Oylik', c.monthly], ['Qolgan qarz', Math.max(0, c.debt)], ['Muddati o\'tgan', c.overdue]].filter(function (x) { return x[1] > 0; });
+  return '<div class="chips" id="dcBanks" style="margin-top:0">' + opts + '</div>' +
+    '<div style="display:flex;gap:8px;align-items:center;margin-top:10px"><input id="dcUsd" class="rate-in" style="font-size:16px;padding:10px" inputmode="decimal" autocomplete="off" placeholder="Dollar, masalan ' + num(c.monthly) + '">' +
+    '<span style="font-weight:800">$</span></div>' +
+    '<div class="chips" id="dcQuick">' + q.map(function (x) { return '<button data-v="' + x[1] + '">' + x[0] + ' · ' + num(x[1]) + ' $</button>'; }).join('') + '</div>' +
+    '<div class="calc-res" id="dcRes" style="font-size:18px">—</div>' +
+    (curRate() ? '' : '<div class="note">Kurs olinmagan — bosh sahifadagi «Dollar kursi» bo\'limida yangilang yoki qo\'lda yozing.</div>');
+}
+function bindDetailCalc(c) {
+  var box = document.getElementById('dCalc'); if (!box) return;
+  var usd = box.querySelector('#dcUsd'), res = box.querySelector('#dcRes');
+  var calc = function () {
+    var r = curRate(), d = parseNum(usd.value);
+    res.textContent = !r ? 'Kurs yo\'q' : d == null ? '—' : num(d) + ' $ = ' + som(d * r);
+  };
+  usd.oninput = calc;
+  box.querySelectorAll('#dcQuick button').forEach(function (b) {
+    b.onclick = function () { usd.value = String(+b.getAttribute('data-v')).replace('.', ','); calc(); };
+  });
+  box.querySelectorAll('#dcBanks button').forEach(function (b) {
+    b.onclick = function () {
+      localStorage.setItem('nasiya.bank', b.getAttribute('data-b'));
+      if (b.getAttribute('data-v')) localStorage.setItem('nasiya.variant.' + b.getAttribute('data-b'), b.getAttribute('data-v'));
+      var keep = usd.value;
+      box.innerHTML = detailCalcHtml(c);
+      bindDetailCalc(c);
+      box.querySelector('#dcUsd').value = keep;
+      box.querySelector('#dcUsd').oninput();
+      var sr = document.getElementById('dSom'); if (sr) sr.innerHTML = detailSomRows(c);
+      refreshRateUi();
+    };
+  });
+  if (!usd.value) usd.value = String(c.overdue > 0 ? c.overdue : c.monthly).replace('.', ',');
+  calc();
 }
 var DETAIL_MSG = null;
 function detailMsg() { if (DETAIL_MSG) sendMsg(DETAIL_MSG.c, DETAIL_MSG.amt, DETAIL_MSG.dn); }
