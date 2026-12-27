@@ -204,6 +204,9 @@
   .chips button.on { background: var(--pri); border-color: var(--pri); color: #fff; }
   .chips button { padding: 7px 12px; border: 1px solid var(--line); background: var(--card2); color: var(--text); border-radius: 999px; font: inherit; font-weight: 700; cursor: pointer; }
   .calc-res { margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--pri-soft); color: var(--pri-ink); font-size: 20px; font-weight: 800; text-align: center; }
+  .ph-link { border: 0; background: none; padding: 3px 0; font: inherit; font-weight: 700; color: var(--pri-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
+  .ph-item { padding: 12px 0; border-top: 1px solid var(--line); } .ph-item > b { display: block; font-size: 17px; margin-bottom: 8px; }
+  .btn-tg { background: #1c84c4; color: #fff; }
   .pr-banner { display: flex; align-items: center; gap: 11px; width: 100%; text-align: left; font: inherit; cursor: pointer; margin-top: 12px; padding: 12px 14px;
     border: 1px solid rgba(245,158,11,.5); border-radius: 14px; background: var(--amber-soft); color: var(--ink); }
   .pr-banner > .i { width: 22px; height: 22px; color: var(--amber); }
@@ -413,7 +416,7 @@ function showSetup(errMsg) {
 function showSettings() {
   if (confirm('Sozlamalar\n\nOK — havola yoki PIN-kodni o\'zgartirish\nBekor — orqaga')) showSetup('');
 }
-var APP_VER = '22';
+var APP_VER = '23';
 if ('serviceWorker' in navigator) window.addEventListener('load', function () {
   // Yangi versiya chiqqan bo'lsa — darhol yuklab, sahifani bir marta yangilaymiz
   var had = !!navigator.serviceWorker.controller, reloaded = false;
@@ -457,14 +460,46 @@ function pctFmt(p) { return p == null ? '—' : num(p, 1) + '%'; }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function sum(arr, f) { var s = 0; arr.forEach(function (x) { s += f(x) || 0; }); return s; }
 
-function firstPhone(raw) {
-  var parts = String(raw || '').split(/[,;\/]|\(/);
-  for (var i = 0; i < parts.length; i++) {
-    var d = parts[i].replace(/\D/g, '');
-    if (d.length === 9) return { show: parts[i].trim(), tel: '+998' + d };
-    if (d.length === 12 && d.indexOf('998') === 0) return { show: parts[i].trim(), tel: '+' + d };
-  }
-  return null;
+/** Matndagi hamma to'g'ri O'zbekiston raqamlari: [{show, tel}] */
+function allPhones(raw) {
+  var out = [];
+  String(raw || '').split(/[,;\/\n]|\(/).forEach(function (part) {
+    var d = part.replace(/\D/g, '');
+    var tel = d.length === 9 ? '+998' + d : d.length === 12 && d.indexOf('998') === 0 ? '+' + d : null;
+    if (tel && !out.some(function (x) { return x.tel === tel; })) out.push({ show: part.trim(), tel: tel });
+  });
+  return out;
+}
+function firstPhone(raw) { return allPhones(raw)[0] || null; }
+function telFmt(t) { return t.replace(/^(\+998)(\d{2})(\d{3})(\d{2})(\d{2})$/, '$1 $2 $3 $4 $5'); }
+function closePhones() { var el = document.getElementById('phoneSheet'); if (el) el.remove(); }
+/** Raqam ustiga bosilganda: Telegram / qo'ng'iroq / nusxalash. only — faqat shu raqam (bo'lmasa — hammasi) */
+function openPhones(k, row, only) {
+  var c = findC(k, row); if (!c) return;
+  var list = allPhones(c.phone).filter(function (x) { return !only || x.tel === only; });
+  if (!list.length) return;
+  closePhones();
+  var el = document.createElement('div');
+  el.className = 'sheet-bg'; el.id = 'phoneSheet';
+  el.innerHTML = '<div class="sheet" onclick="event.stopPropagation()"><h3>' + esc(c.client) + '</h3>' +
+    '<div class="sub">' + esc(c.id) + ' · ' + esc(kassaName(c.k)) + '</div>' +
+    list.map(function (x) {
+      return '<div class="ph-item"><b>' + telFmt(x.tel) + '</b><div class="actions">' +
+        '<a class="btn-tg" href="https://t.me/' + x.tel + '" target="_blank" rel="noopener">' + ic('send') + ' Telegram</a>' +
+        '<a class="btn-call" href="tel:' + x.tel + '">' + ic('phone') + ' Qo\'ng\'iroq</a>' +
+        '<button class="btn-copy" data-t="' + x.tel + '">Nusxalash</button></div></div>';
+    }).join('') +
+    '<div class="note">Telegram ochilmasa — bu raqamda Telegram yo\'q yoki mijoz raqami orqali topishni yopib qo\'ygan.</div>' +
+    '<div class="row2"><button class="cancel" id="phClose">Yopish</button></div></div>';
+  el.onclick = closePhones;
+  document.body.appendChild(el);
+  document.getElementById('phClose').onclick = closePhones;
+  el.querySelectorAll('.btn-tg, .btn-call').forEach(function (x) {
+    x.addEventListener('click', function () { setTimeout(closePhones, 300); });
+  });
+  el.querySelectorAll('.btn-copy').forEach(function (x) {
+    x.onclick = function () { copyText(x.getAttribute('data-t'), 'Raqam nusxalandi'); closePhones(); };
+  });
 }
 function normModel(m) {
   var s = String(m || '').replace(/\(?\s*\d+(?:[.,]\d+)?\s*\$\s*\)?/g, ' ').replace(/\s+/g, ' ').trim();
@@ -492,6 +527,7 @@ var ICON_P = {
   pencil: '<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/>',
   trash: '<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
   mobile: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>',
+  send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/>',
   save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/>'
 };
@@ -1192,7 +1228,7 @@ function cardHtml(x, tab, i) {
     '</div>' +
     (c.promise ? '<div class="pr-line' + (c.promise.dn < TODAY ? ' late' : '') + '">' + ic('bell') + ' Va\'da: <b>' + dnFmt(c.promise.dn) + ' · ' + money(c.promise.left) + '</b>' + (c.promise.note ? ' — ' + esc(c.promise.note) : '') + '</div>' : '') +
     '<div class="payday">' + ic('calendar', 'muted-i') + ' ' + payDayText(c) + '</div>' +
-    '<div class="phone">' + ic('phone', 'muted-i') + ' ' + esc(c.phone || '—') + '</div>' +
+    '<div class="phone">' + ic('phone', 'muted-i') + ' ' + (ph ? '<button class="ph-link" onclick="openPhones(' + ref + ')">' + esc(c.phone) + '</button>' : esc(c.phone || '—')) + '</div>' +
     '<div class="actions">' +
       (ph ? '<a class="btn-call" href="tel:' + ph.tel + '">Qo\'ng\'iroq</a>' : '<button class="btn-call" disabled style="opacity:.4">Raqam yo\'q</button>') +
       (tab === 'paid' ? '' : '<button class="btn-copy" onclick="copyMsg(\'' + tab + '\',' + i + ')">Xabar nusxalash</button>') +
@@ -1221,8 +1257,8 @@ function sendMsg(c, amt, dn) {
     (dn != null ? dnFmt(dn) : '—') + '. Iltimos, to\'lovni amalga oshiring. Rahmat!';
   copyText(txt);
 }
-function copyText(txt) {
-  var done = function () { toast('Xabar nusxalandi'); };
+function copyText(txt, okMsg) {
+  var done = function () { toast(okMsg || 'Xabar nusxalandi'); };
   var fallback = function () {
     var ta = document.getElementById('clip'); ta.value = txt; ta.select();
     try { document.execCommand('copy'); done(); } catch (e) { prompt('Nusxalang:', txt); }
@@ -1506,7 +1542,7 @@ function openDetail(k, row, done) {
   h += '<h2>Aloqa</h2><div class="kv">' +
     (phones.length ? phones.map(function (p) {
       var o = firstPhone(p);
-      return kvRow('Telefon', o ? '<a href="tel:' + o.tel + '">' + esc(p) + '</a>' : esc(p));
+      return kvRow('Telefon', o ? '<button class="ph-link" onclick="openPhones(' + ref + ',\'' + o.tel + '\')">' + esc(p) + '</button>' : esc(p));
     }).join('') : kvRow('Telefon', '—')) +
     (c.notes ? kvRow('Izoh', esc(c.notes)) : '') +
     '</div>' +
