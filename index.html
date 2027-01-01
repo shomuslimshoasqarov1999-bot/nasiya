@@ -204,6 +204,7 @@
   .chips button.on { background: var(--pri); border-color: var(--pri); color: #fff; }
   .chips button { padding: 7px 12px; border: 1px solid var(--line); background: var(--card2); color: var(--text); border-radius: 999px; font: inherit; font-weight: 700; cursor: pointer; }
   .calc-res { margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--pri-soft); color: var(--pri-ink); font-size: 20px; font-weight: 800; text-align: center; }
+  .dc-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; } .dc-two .rate-in { font-size: 16px; padding: 10px; }
   .ph-link { border: 0; background: none; padding: 3px 0; font: inherit; font-weight: 700; color: var(--pri-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
   .ph-item { padding: 12px 0; border-top: 1px solid var(--line); } .ph-item > b { display: block; font-size: 17px; margin-bottom: 8px; }
   .btn-tg { background: #1c84c4; color: #fff; }
@@ -416,7 +417,7 @@ function showSetup(errMsg) {
 function showSettings() {
   if (confirm('Sozlamalar\n\nOK — havola yoki PIN-kodni o\'zgartirish\nBekor — orqaga')) showSetup('');
 }
-var APP_VER = '23';
+var APP_VER = '24';
 if ('serviceWorker' in navigator) window.addEventListener('load', function () {
   // Yangi versiya chiqqan bo'lsa — darhol yuklab, sahifani bir marta yangilaymiz
   var had = !!navigator.serviceWorker.controller, reloaded = false;
@@ -907,6 +908,10 @@ function rateSub() {
   return (b && b.sell ? esc(rateSrc()) + ' · sotish' : manualRate() ? 'Qo\'lda kiritilgan kurs' : 'Kurs olinmadi — bosing') + ' · kalkulyator';
 }
 function parseNum(v) { var n = parseFloat(String(v == null ? '' : v).replace(/[\s\u00a0]/g, '').replace(',', '.')); return isFinite(n) ? n : null; }
+/** So'm summasi: «1 090 999», «1.090.999» va «1,090,999» — hammasi bir xil o'qiladi */
+function parseSom(v) { return parseNum(String(v == null ? '' : v).replace(/[.,](?=\d{3}(\D|$))/g, '')); }
+/** Katakka yoziladigan dollar: ko'pi bilan 2 xona (88,34000000000003 emas) */
+function usdStr(n) { return String(Math.round(n * 100) / 100).replace('.', ','); }
 function som(n) { return n == null || isNaN(n) ? '—' : Math.round(n).toLocaleString('ru-RU') + ' so\'m'; }
 function loadRates(force) {
   if (RATE_LOADING) return;
@@ -964,12 +969,12 @@ function bindRate() {
       var d = parseNum(usd.value); state.calcUsd = usd.value;
       sm.value = r && d != null ? Math.round(d * r).toLocaleString('ru-RU') : '';
     } else {
-      var so = parseNum(sm.value);
-      usd.value = r && so != null ? String(Math.round(so / r * 100) / 100).replace('.', ',') : '';
+      var so = parseSom(sm.value);
+      usd.value = r && so != null ? usdStr(so / r) : '';
       state.calcUsd = usd.value;
     }
     var d2 = parseNum(usd.value);
-    res.textContent = !r ? 'Avval kursni oling yoki qo\'lda yozing' : d2 == null ? '—' : num(d2) + ' $ = ' + som(d2 * r);
+    res.textContent = !r ? 'Avval kursni oling yoki qo\'lda yozing' : d2 == null ? '—' : from === 'som' ? som(so) + ' = ' + num(d2) + ' $' : num(d2) + ' $ = ' + som(d2 * r);
   };
   usd.oninput = function () { calc('usd'); };
   sm.oninput = function () { calc('som'); };
@@ -1669,38 +1674,51 @@ function detailCalcHtml(c) {
   }).join('');
   var q = [['Oylik', c.monthly], ['Qolgan qarz', Math.max(0, c.debt)], ['Muddati o\'tgan', c.overdue]].filter(function (x) { return x[1] > 0; });
   return '<div class="chips" id="dcBanks" style="margin-top:0">' + opts + '</div>' +
-    '<div style="display:flex;gap:8px;align-items:center;margin-top:10px"><input id="dcUsd" class="rate-in" style="font-size:16px;padding:10px" inputmode="decimal" autocomplete="off" placeholder="Dollar, masalan ' + num(c.monthly) + '">' +
-    '<span style="font-weight:800">$</span></div>' +
+    '<div class="dc-two"><div><label class="rate-lb" for="dcUsd">Dollar ($)</label><input id="dcUsd" class="rate-in" inputmode="decimal" autocomplete="off" placeholder="masalan ' + num(c.monthly) + '"></div>' +
+    '<div><label class="rate-lb" for="dcSom">So\'m</label><input id="dcSom" class="rate-in" inputmode="decimal" autocomplete="off" placeholder="masalan 1 000 000"></div></div>' +
     '<div class="chips" id="dcQuick">' + q.map(function (x) { return '<button data-v="' + x[1] + '">' + x[0] + ' · ' + num(x[1]) + ' $</button>'; }).join('') + '</div>' +
     '<div class="calc-res" id="dcRes" style="font-size:18px">—</div>' +
     (curRate() ? '' : '<div class="note">Kurs olinmagan — bosh sahifadagi «Dollar kursi» bo\'limida yangilang yoki qo\'lda yozing.</div>');
 }
 function bindDetailCalc(c) {
   var box = document.getElementById('dCalc'); if (!box) return;
-  var usd = box.querySelector('#dcUsd'), res = box.querySelector('#dcRes');
-  var calc = function () {
-    var r = curRate(), d = parseNum(usd.value);
-    res.textContent = !r ? 'Kurs yo\'q' : d == null ? '—' : num(d) + ' $ = ' + som(d * r);
+  var usd = box.querySelector('#dcUsd'), sm = box.querySelector('#dcSom'), res = box.querySelector('#dcRes');
+  // from — foydalanuvchi qaysi katakka yozgan bo'lsa; ikkinchisi shundan hisoblanadi
+  var calc = function (from) {
+    var r = curRate();
+    box.setAttribute('data-from', from);
+    if (from === 'som') {
+      var so = parseSom(sm.value);
+      usd.value = r && so != null ? usdStr(so / r) : '';
+      res.textContent = !r ? 'Kurs yo\'q' : so == null ? '—' : som(so) + ' = ' + num(so / r, 2) + ' $';
+    } else {
+      var d = parseNum(usd.value);
+      sm.value = r && d != null ? Math.round(d * r).toLocaleString('ru-RU') : '';
+      res.textContent = !r ? 'Kurs yo\'q' : d == null ? '—' : num(d, 2) + ' $ = ' + som(d * r);
+    }
   };
-  usd.oninput = calc;
+  usd.oninput = function () { calc('usd'); };
+  sm.oninput = function () { calc('som'); };
+  sm.onblur = function () { var v = parseSom(sm.value); if (v != null) sm.value = Math.round(v).toLocaleString('ru-RU'); };
   box.querySelectorAll('#dcQuick button').forEach(function (b) {
-    b.onclick = function () { usd.value = String(+b.getAttribute('data-v')).replace('.', ','); calc(); };
+    b.onclick = function () { usd.value = usdStr(+b.getAttribute('data-v')); calc('usd'); };
   });
   box.querySelectorAll('#dcBanks button').forEach(function (b) {
     b.onclick = function () {
       localStorage.setItem('nasiya.bank', b.getAttribute('data-b'));
       if (b.getAttribute('data-v')) localStorage.setItem('nasiya.variant.' + b.getAttribute('data-b'), b.getAttribute('data-v'));
-      var keep = usd.value;
+      // Bank almashsa ham foydalanuvchi yozgan summa o'zgarmaydi, ikkinchisi yangi kursda hisoblanadi
+      var id = box.getAttribute('data-from') === 'som' ? '#dcSom' : '#dcUsd', keep = box.querySelector(id).value;
       box.innerHTML = detailCalcHtml(c);
       bindDetailCalc(c);
-      box.querySelector('#dcUsd').value = keep;
-      box.querySelector('#dcUsd').oninput();
+      box.querySelector(id).value = keep;
+      box.querySelector(id).oninput();
       var sr = document.getElementById('dSom'); if (sr) sr.innerHTML = detailSomRows(c);
       refreshRateUi();
     };
   });
-  if (!usd.value) usd.value = String(c.overdue > 0 ? c.overdue : c.monthly).replace('.', ',');
-  calc();
+  if (!usd.value) usd.value = usdStr(c.overdue > 0 ? c.overdue : c.monthly);
+  calc('usd');
 }
 var DETAIL_MSG = null;
 function detailMsg() { if (DETAIL_MSG) sendMsg(DETAIL_MSG.c, DETAIL_MSG.amt, DETAIL_MSG.dn); }
